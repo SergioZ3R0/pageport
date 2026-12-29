@@ -1,0 +1,68 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+  alias(libs.plugins.kotlin.jvm)
+  alias(libs.plugins.compose.multiplatform)
+  alias(libs.plugins.compose.compiler)
+}
+
+val appVersion = "1.0.0"
+
+val generateAppVersion by tasks.registering {
+  val outputDir = layout.buildDirectory.dir("generated/appVersion")
+  val versionText = appVersion
+  inputs.property("version", versionText)
+  outputs.dir(outputDir)
+  doLast {
+    val dir = outputDir.get().asFile.resolve("com/pageport/notes/desktop")
+    dir.mkdirs()
+    dir.resolve("AppVersion.kt").writeText(
+      "package com.pageport.notes.desktop\n\n/** Generated from desktopApp/build.gradle.kts (appVersion). */\nconst val APP_VERSION = \"$versionText\"\n"
+    )
+  }
+}
+
+kotlin {
+  jvmToolchain(17)
+  sourceSets["main"].kotlin.srcDir(generateAppVersion)
+}
+
+dependencies {
+  implementation(project(":shared"))
+  implementation(compose.desktop.currentOs)
+  implementation(compose.material3)
+  implementation(libs.okhttp)
+  implementation(libs.kotlinx.coroutines.core)
+  implementation(libs.kotlinx.coroutines.swing)
+  implementation(libs.sqlite.jdbc)
+  implementation(libs.kotlinx.serialization.json)
+
+  testImplementation(libs.junit)
+  testImplementation(libs.kotlinx.coroutines.test)
+}
+
+compose.desktop {
+  application {
+    mainClass = "com.pageport.notes.desktop.MainKt"
+    nativeDistributions {
+      targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
+      packageName = "Pageport"
+      packageVersion = appVersion
+      // Shown by Windows Task Manager as the process name: keep it short ("Pageport").
+      description = "Pageport"
+      vendor = "SergioZ3R0"
+      // sqlite-jdbc loads the JDBC driver dynamically, so jdeps does not detect java.sql.
+      modules("java.sql")
+      windows {
+        iconFile.set(file("icons/pageport.ico"))
+      }
+      linux {
+        iconFile.set(file("icons/pageport.png"))
+      }
+      macOS {
+        iconFile.set(file("icons/pageport.icns"))
+        bundleID = "com.pageport.notes"
+      }
+    }
+  }
+}
