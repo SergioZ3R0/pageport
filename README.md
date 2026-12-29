@@ -47,6 +47,8 @@ Pageport has no built-in OAuth client. Connect your own Google Cloud project (fr
 4. Create a **Desktop app** OAuth client and copy its Client ID and secret.
 5. In Pageport open **Google Cloud OAuth setup**, paste both values and press **Sign in with Google**.
 
+After signing in, the browser may show a `localhost` or `127.0.0.1` connection error, especially on Android. That is expected: it is the loopback redirect back to the app. Close the browser, return to Pageport and wait a few seconds; the sign-in completes and sync starts automatically.
+
 Use the same Google Cloud project on Android and desktop so both see the same `Pageport/` folder. Full guide: [docs](https://pageport.scszero.com/docs.html#google-cloud).
 
 ## MCP server
