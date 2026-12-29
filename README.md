@@ -33,6 +33,7 @@ Get the latest release from [GitHub Releases](https://github.com/SergioZ3R0/page
 | Android | `pageport-<ver>.apk` |
 | MCP server | `pageport-mcp-<ver>.jar` |
 
+- **Portable vs installer**: desktop `.zip` files are portable app images (unzip and run; Linux: `bin/Pageport`, Windows: `Pageport.exe`). `.msi`, `.deb` and `.rpm` are native installers that register the app with the OS and can be updated or removed with the package manager.
 - **macOS**: builds are unsigned. On first open use right-click > Open, or run `xattr -dr com.apple.quarantine /Applications/Pageport.app`.
 - **Windows**: SmartScreen may warn about an unknown publisher.
 - **Android**: releases are signed with the Pageport release keystore. If you had an older debug-signed build, uninstall it once before updating.
