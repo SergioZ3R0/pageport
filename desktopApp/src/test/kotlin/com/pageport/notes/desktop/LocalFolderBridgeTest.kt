@@ -295,4 +295,71 @@ class LocalFolderBridgeTest {
     assertEquals("inbox", note.folder)
     assertTrue(note.dirty)
   }
+
+  @Test
+  fun `one-time folder import copies markdown recursively without modifying source or linking a mirror`() = runTest {
+    val f = Fixture()
+    val folder = f.root.resolve("import-src")
+    Files.createDirectories(folder.resolve("sub"))
+    Files.createDirectories(folder.resolve(".hidden"))
+    Files.writeString(folder.resolve("alpha.md"), "# Alpha\n\nBody A\n")
+    Files.writeString(folder.resolve("sub/beta.md"), "Body B\n")
+    Files.writeString(folder.resolve(".hidden/secret.md"), "# Secret\n")
+
+    val report = f.bridge.importFolder(folder, rootFolder = "docs", now = 1_800_000_000_000L)
+
+    assertEquals(2, report.scanned)
+    assertEquals(2, report.imported)
+    assertEquals(0, report.updated)
+    val notes = f.store.getAll().sortedBy { it.title }
+    assertEquals(listOf("Alpha", "beta"), notes.map { it.title })
+    assertEquals(listOf("docs", "docs/sub"), notes.map { it.folder })
+    assertTrue(notes.all { it.dirty })
+    assertEquals("# Alpha\n\nBody A\n", Files.readString(folder.resolve("alpha.md")))
+    assertEquals("Body B\n", Files.readString(folder.resolve("sub/beta.md")))
+    // No mirror tracking state is written by a one-time import.
+    assertFalse(Files.exists(f.root.resolve("data/local_bridge.properties")))
+
+    val second = f.bridge.importFolder(folder, rootFolder = "docs", now = 1_800_000_010_000L)
+    assertEquals(0, second.imported)
+    assertEquals(0, second.updated)
+    assertEquals(2, second.skipped)
+    assertEquals(2, f.store.getAll().size)
+  }
+
+  @Test
+  fun `one-time folder import updates an existing note matched by Pageport front matter id`() = runTest {
+    val f = Fixture()
+    f.store.saveDraft("known-id", "Known", "Old body", folder = "old")
+    val folder = f.root.resolve("import-src")
+    Files.createDirectories(folder)
+    val file = folder.resolve("renamed.md")
+    val source =
+      "---\nid: known-id\ntitle: \"Known edited\"\ncreated: 2026-01-01T00:00:00Z\nupdated: 2026-01-01T00:00:00Z\ntags: [\"docs\"]\nstatus: todo\n---\n\nNew body\n"
+    Files.writeString(file, source)
+
+    val report = f.bridge.importFolder(folder, rootFolder = "inbox", now = 1_800_000_000_000L)
+
+    assertEquals(1, report.scanned)
+    assertEquals(0, report.imported)
+    assertEquals(1, report.updated)
+    val note = f.store.getAll().single()
+    assertEquals("known-id", note.id)
+    assertEquals("Known edited", note.title)
+    assertEquals("New body", note.body.trim())
+    assertEquals("inbox", note.folder)
+    assertEquals(listOf("docs"), note.tags)
+    assertEquals("todo", note.status)
+    assertTrue(note.dirty)
+    assertEquals(source, Files.readString(file))
+  }
+
+  @Test
+  fun `one-time folder import reports a missing folder as empty`() = runTest {
+    val f = Fixture()
+    val report = f.bridge.importFolder(f.root.resolve("does-not-exist"), now = 1_800_000_000_000L)
+    assertEquals(0, report.scanned)
+    assertEquals(0, report.imported)
+    assertTrue(f.store.getAll().isEmpty())
+  }
 }

@@ -1,5 +1,6 @@
 package com.pageport.notes.ui.notes
 
+import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pageport.notes.AppContainer
@@ -18,6 +19,7 @@ import com.pageport.notes.data.NotesRepository
 import com.pageport.notes.data.auth.GoogleAuthManager
 import com.pageport.notes.data.sync.SyncScheduler
 import com.pageport.notes.data.sync.SyncState
+import com.pageport.notes.data.update.ApkUpdater
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -44,6 +46,12 @@ data class NotesUiState(
   val activeProfile: ProfileInfo = ProfileInfo(ProfileInfo.DEFAULT_PROFILE_ID, ProfileInfo.DEFAULT_PROFILE_NAME),
   val profiles: List<ProfileInfo> = emptyList(),
   val hasOAuthClient: Boolean = false,
+)
+
+data class UpdateInstallState(
+  val downloading: Boolean = false,
+  val progress: Int? = null,
+  val error: String? = null,
 )
 
 sealed interface NotesEvent {
@@ -90,6 +98,8 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
   private val _updateInfo = MutableStateFlow<AvailableUpdate?>(null)
   /** Newer GitHub release to prompt about (null when none or dismissed). */
   val updateInfo: StateFlow<AvailableUpdate?> = _updateInfo
+  private val _updateInstall = MutableStateFlow(UpdateInstallState())
+  val updateInstall: StateFlow<UpdateInstallState> = _updateInstall
   private var updateChecking = false
 
   private val sliceFlow =
@@ -172,6 +182,7 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
       if (newer != null) {
         val skipped = profileStore.skippedUpdateVersion
         if (manual || UpdateChecker.shouldOfferUpdate(newer.version, BuildConfig.VERSION_NAME, skipped)) {
+          _updateInstall.value = UpdateInstallState()
           _updateInfo.value = newer
         }
       } else if (manual) {
@@ -183,13 +194,57 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
     }
   }
 
+  /** Downloads the matching release APK and opens the Android package installer. */
+  fun installUpdate() {
+    val update = _updateInfo.value ?: return
+    if (_updateInstall.value.downloading) return
+    val app = container.appContext.applicationContext as Application
+    val asset = UpdateChecker.apkAsset(update, devel = BuildConfig.APPLICATION_ID.endsWith(".devel"))
+    if (asset == null) {
+      _updateInstall.value = UpdateInstallState(error = context.getString(R.string.update_no_apk))
+      return
+    }
+    if (!ApkUpdater.canInstall(app)) {
+      _updateInstall.value = UpdateInstallState(error = context.getString(R.string.update_allow_install))
+      runCatching { ApkUpdater.openInstallPermissionSettings(app) }
+        .onFailure { _updateInstall.value = UpdateInstallState(error = it.message ?: it.javaClass.simpleName) }
+      return
+    }
+    viewModelScope.launch {
+      _updateInstall.value = UpdateInstallState(downloading = true, progress = null)
+      runCatching {
+          ApkUpdater.download(app, asset.downloadUrl) { percent ->
+            _updateInstall.value = UpdateInstallState(downloading = true, progress = percent)
+          }
+        }
+        .onSuccess { apk ->
+          _updateInstall.value = UpdateInstallState()
+          runCatching { ApkUpdater.install(app, apk) }
+            .onSuccess { _updateInfo.value = null }
+            .onFailure { error ->
+              _updateInstall.value = UpdateInstallState(error = error.message ?: error.javaClass.simpleName)
+            }
+        }
+        .onFailure { error ->
+          _updateInstall.value =
+            UpdateInstallState(
+              error = context.getString(R.string.update_install_error, error.message ?: error.javaClass.simpleName)
+            )
+        }
+    }
+  }
+
   /** "Don't show again for this release": hidden until a newer release appears. */
   fun skipUpdateVersion() {
+    if (_updateInstall.value.downloading) return
     _updateInfo.value?.let { profileStore.skippedUpdateVersion = it.version }
+    _updateInstall.value = UpdateInstallState()
     _updateInfo.value = null
   }
 
   fun dismissUpdate() {
+    if (_updateInstall.value.downloading) return
+    _updateInstall.value = UpdateInstallState()
     _updateInfo.value = null
   }
 

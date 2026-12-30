@@ -46,18 +46,41 @@ class UpdateCheckerTest {
   }
 
   @Test
-  fun `parseReleaseJson extracts tag, name and release url and rejects invalid payloads`() {
+  fun `parseReleaseJson extracts tag, name, release url and assets and rejects invalid payloads`() {
     val update =
       UpdateChecker.parseReleaseJson(
-        """{"tag_name":"v0.11.0","name":"Pageport 0.11.0","html_url":"https://github.com/SergioZ3R0/pageport/releases/tag/v0.11.0","draft":false,"prerelease":false}"""
+        """{"tag_name":"v0.11.0","name":"Pageport 0.11.0","html_url":"https://github.com/SergioZ3R0/pageport/releases/tag/v0.11.0","draft":false,"prerelease":false,"assets":[{"name":"pageport-0.11.0.apk","browser_download_url":"https://example.com/pageport-0.11.0.apk","size":1234},{"name":"","browser_download_url":"ignored"}]}"""
       )
     assertNotNull(update)
     assertEquals("0.11.0", update!!.version)
     assertEquals("v0.11.0", update.tagName)
     assertEquals("Pageport 0.11.0", update.releaseName)
     assertEquals("https://github.com/SergioZ3R0/pageport/releases/tag/v0.11.0", update.releaseUrl)
+    assertEquals(1, update.assets.size)
+    assertEquals("pageport-0.11.0.apk", update.assets.single().name)
+    assertEquals("https://example.com/pageport-0.11.0.apk", update.assets.single().downloadUrl)
+    assertEquals(1234L, update.assets.single().size)
 
     assertNull(UpdateChecker.parseReleaseJson("""{"message":"Not Found"}"""))
     assertNull(UpdateChecker.parseReleaseJson("not json"))
+  }
+
+  @Test
+  fun `apkAsset selects the devel or stable APK from release assets`() {
+    val update =
+      AvailableUpdate(
+        "1.2.0",
+        "v1.2.0",
+        "Pageport 1.2.0",
+        "https://example.com/release",
+        listOf(
+          UpdateAsset("pageport-1.2.0-windows-amd64.zip", "https://example.com/win.zip"),
+          UpdateAsset("pageport-devel-1.2.0.apk", "https://example.com/devel.apk"),
+          UpdateAsset("pageport-1.2.0.apk", "https://example.com/stable.apk"),
+        ),
+      )
+    assertEquals("https://example.com/devel.apk", UpdateChecker.apkAsset(update, devel = true)?.downloadUrl)
+    assertEquals("https://example.com/stable.apk", UpdateChecker.apkAsset(update, devel = false)?.downloadUrl)
+    assertNull(UpdateChecker.apkAsset(update.copy(assets = listOf(UpdateAsset("a.zip", "u"))), devel = true))
   }
 }

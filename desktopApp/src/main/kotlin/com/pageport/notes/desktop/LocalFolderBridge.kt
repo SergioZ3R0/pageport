@@ -31,6 +31,20 @@ data class BridgeReport(
   val hasChanges: Boolean get() = imported + exported + removed + normalized > 0
 }
 
+data class ImportReport(
+  /** New notes created from local Markdown files. */
+  val imported: Int = 0,
+  /** Existing notes updated (matched by Pageport front matter id). */
+  val updated: Int = 0,
+  /** Plain Markdown files skipped because an identical note already exists. */
+  val skipped: Int = 0,
+  val scanned: Int = 0,
+  val unreadable: Int = 0,
+  val resolvedFolder: String = "",
+) {
+  val changed: Int get() = imported + updated
+}
+
 /**
  * Two-way bridge between the Pageport notes database and a normal folder on disk
  * ("Local docs folder"), so external editors and AI agents can read/write plain Markdown files
@@ -294,6 +308,112 @@ class LocalFolderBridge(private val store: DesktopStore, private val stateFile: 
       unreadable = unreadable,
       resolvedFolder = root.toString(),
       createdDirectory = !existedBefore,
+    )
+  }
+
+  /**
+   * One-time import of every Markdown file under [folderPath] (recursively). Source files are
+   * only read: no front matter is written back, nothing is tracked and no folder is linked.
+   * Files carrying Pageport front matter with a known note id update that note; everything
+   * else becomes a new note (unchanged plain Markdown duplicates are skipped).
+   */
+  suspend fun importFolder(folderPath: Path, rootFolder: String = "", now: Long = System.currentTimeMillis()): ImportReport {
+    val root = runCatching { folderPath.toRealPath() }.getOrElse { folderPath.toAbsolutePath().normalize() }
+    if (!Files.isDirectory(root)) return ImportReport(resolvedFolder = root.toString())
+    val target = normalizeTarget(rootFolder)
+    val notes = store.readAll().associateBy { it.id }.toMutableMap()
+    val files =
+      collectMarkdownFiles(root)
+        .filter { file -> !root.relativize(file).toString().replace('\\', '/').split('/').any { it.startsWith(".") } }
+    var imported = 0
+    var updated = 0
+    var skipped = 0
+    var unreadable = 0
+    for (file in files) {
+      val relative = root.relativize(file).toString().replace('\\', '/')
+      val text =
+        runCatching { Files.readString(file) }.getOrNull()
+          ?: run {
+            unreadable++
+            PageportLog.log("Import", "cannot read markdown file: $file")
+            continue
+          }
+      val decoded = NoteFormat.decode(text)
+      val folder = folderForRelative(relative, target)
+      val existing = decoded?.id?.takeIf { it.isNotBlank() }?.let { notes[it] }?.takeIf { !it.deleted }
+      if (existing != null) {
+        val doc = externalDocument(decoded, text, file, existing.id, now)
+        val candidate =
+          existing.copy(
+            title = doc.title,
+            body = doc.body,
+            tags = doc.tags,
+            folder = folder,
+            status = doc.status,
+            updatedAt = maxOf(now, existing.updatedAt + 1),
+            dirty = true,
+            deleted = false,
+          )
+        val changed =
+          candidate.title != existing.title ||
+            candidate.body != existing.body ||
+            candidate.tags != existing.tags ||
+            candidate.folder != existing.folder ||
+            candidate.status != existing.status
+        if (changed) {
+          store.upsert(candidate)
+          notes[existing.id] = candidate
+          updated++
+        } else {
+          skipped++
+        }
+        continue
+      }
+      val newId = decoded?.id?.takeIf { it.isNotBlank() && !notes.containsKey(it) } ?: UUID.randomUUID().toString()
+      val doc = externalDocument(decoded, text, file, newId, now)
+      val duplicate =
+        notes.values.any { note ->
+          !note.deleted &&
+            note.folder == folder &&
+            note.title == doc.title &&
+            note.body == doc.body &&
+            note.tags == doc.tags &&
+            note.status == doc.status
+        }
+      if (duplicate) {
+        skipped++
+        continue
+      }
+      val note =
+        LocalNote(
+          id = newId,
+          title = doc.title,
+          body = doc.body,
+          createdAt = doc.createdAt,
+          updatedAt = doc.updatedAt,
+          dirty = true,
+          folder = folder,
+          tags = doc.tags,
+          status = doc.status,
+        )
+      if (folder.isNotEmpty()) store.createFolder(folder)
+      store.upsert(note)
+      notes[newId] = note
+      imported++
+    }
+    if (imported + updated + skipped + unreadable > 0) {
+      PageportLog.log(
+        "Import",
+        "folder import: folder=$root target='$target' scanned=${files.size} unreadable=$unreadable imported=$imported updated=$updated skipped=$skipped",
+      )
+    }
+    return ImportReport(
+      imported = imported,
+      updated = updated,
+      skipped = skipped,
+      scanned = files.size,
+      unreadable = unreadable,
+      resolvedFolder = root.toString(),
     )
   }
 

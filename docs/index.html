@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pageport - Plain-text notes in your own Google Drive</title>
-  <meta name="description" content="Pageport keeps every note as a real Markdown file inside a Pageport/ folder of your own Google Drive. Android, Windows, Linux, macOS, profiles, task board, local docs folder and an MCP server for AI agents.">
+  <meta name="description" content="Pageport keeps every note as a real Markdown file inside a Pageport/ folder of your own Google Drive. Android, Windows, Linux, macOS, profiles, task board, local mirror and import folder, and an MCP server for AI agents.">
   <meta name="keywords" content="Pageport, Markdown notes, Google Drive notes, plain-text notes, task board, kanban notes, MCP server, self-hosted notes, Kotlin, Compose Multiplatform">
 
   <!-- Open Graph -->
   <meta property="og:title" content="Pageport - Plain-text notes in your own Google Drive">
-  <meta property="og:description" content="Markdown notes in your own Google Drive. Android, Windows, Linux, macOS, task board, profiles, local docs folder and an MCP server for AI agents.">
+  <meta property="og:description" content="Markdown notes in your own Google Drive. Android, Windows, Linux, macOS, task board, profiles, local mirror and import folder, and an MCP server for AI agents.">
   <meta property="og:url" content="https://pageport.scszero.com/">
   <meta property="og:image" content="https://pageport.scszero.com/pageport_banner.png">
   <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Pageport - Plain-text notes in your own Google Drive">
-  <meta name="twitter:description" content="Markdown notes in your own Google Drive, with task board, profiles, local docs folder and an MCP server for AI agents.">
+  <meta name="twitter:description" content="Markdown notes in your own Google Drive, with task board, profiles, local mirror and import folder, and an MCP server for AI agents.">
   <meta name="twitter:image" content="https://pageport.scszero.com/pageport_banner.png">
 
   <link rel="canonical" href="https://pageport.scszero.com/">
@@ -35,7 +35,7 @@
     "name": "Pageport",
     "operatingSystem": "Android, Windows, Linux, macOS",
     "applicationCategory": "ProductivityApplication",
-    "description": "Plain-text notes as real Markdown files inside a Pageport/ folder of your own Google Drive, with Android and desktop apps, task board, profiles, local docs folder and an MCP server for AI agents.",
+    "description": "Plain-text notes as real Markdown files inside a Pageport/ folder of your own Google Drive, with Android and desktop apps, task board, profiles, local mirror and import folder, and an MCP server for AI agents.",
     "url": "https://pageport.scszero.com/",
     "sameAs": "https://github.com/SergioZ3R0/pageport",
     "offers": {
@@ -60,7 +60,7 @@
       "Folders, tags, wiki links, backlinks and Markdown preview",
       "Task board (todo, in-progress, on-hold, done) with drag and drop",
       "Profiles for separate Google accounts and Drives",
-      "Local docs folder bridge for external editors and AI agents",
+      "Local folder mirror and one-time Markdown import for external editors and AI agents",
       "MCP server for AI agents and editors",
       "Offline-first sync with conflict copies and Drive trash deletes",
       "Open source under Apache-2.0"
@@ -157,7 +157,7 @@
             </div>
             <div class="board-col">
               <h4><span class="status-dot done"></span>Done <span class="count">1</span></h4>
-              <div class="board-card"><b>Publish website</b><small>Launch Pageport 1.0.0</small><div class="meta"><span class="status-dot done"></span>1.0.0</div></div>
+              <div class="board-card"><b>Publish website</b><small>Launch Pageport 1.1.0</small><div class="meta"><span class="status-dot done"></span>1.1.0</div></div>
             </div>
           </div>
         </div>
@@ -219,13 +219,13 @@
         </div>
         <div class="card">
           <div class="icon">🗂️</div>
-          <h3>Local docs folder</h3>
-          <p>Point Pageport at a normal folder on disk (or a git repo) and it exports notes as Markdown and imports new or edited files. Parent folders are created automatically and symlinks are followed.</p>
+          <h3>Local mirror &amp; import</h3>
+          <p>Link a folder on disk as a two-way mirror (export notes, import external edits) for Zed, VS Code, scripts, git or AI agents. Or use Import folder to bring existing Markdown files in once without touching the source files.</p>
         </div>
         <div class="card">
           <div class="icon">👤</div>
           <h3>Profiles</h3>
-          <p>Keep Personal and Work completely apart: separate Google accounts, Drive folders, databases, tokens, local docs folders and background sync. The theme is shared.</p>
+          <p>Keep Personal and Work completely apart: separate Google accounts, Drive folders, databases, tokens, local mirrors and background sync. The theme is shared.</p>
         </div>
         <div class="card">
           <div class="icon">⚡</div>
@@ -285,13 +285,13 @@
             <tr><th>Platform</th><th>Asset</th><th>Notes</th></tr>
           </thead>
           <tbody>
-            <tr><td><b>Android</b> 8.0+</td><td><code>pageport-1.0.0.apk</code></td><td>Universal APK (ARM + x86)</td></tr>
-            <tr><td><b>Windows</b> x64</td><td><code>pageport-1.0.0-windows-amd64.zip</code></td><td>Portable zip; <code>.msi</code> installer</td></tr>
-            <tr><td><b>Linux</b> x64</td><td><code>pageport-1.0.0-linux-amd64.zip</code></td><td>Portable zip; <code>.deb</code> / <code>.rpm</code> installers</td></tr>
-            <tr><td><b>Linux</b> ARM64</td><td><code>pageport-1.0.0-linux-arm64.zip</code></td><td>Portable zip for Raspberry Pi 4/5 and other aarch64 Linux</td></tr>
-            <tr><td><b>macOS</b> Intel</td><td><code>pageport-1.0.0-darwin-amd64.zip</code></td><td>Unsigned <code>.app</code> (see docs for Gatekeeper)</td></tr>
-            <tr><td><b>macOS</b> Apple Silicon</td><td><code>pageport-1.0.0-darwin-arm64.zip</code></td><td>Unsigned <code>.app</code> (see docs for Gatekeeper)</td></tr>
-            <tr><td><b>MCP server</b></td><td><code>pageport-mcp-1.0.0.jar</code></td><td>Any OS with Java 17+; for AI agents/editors</td></tr>
+            <tr><td><b>Android</b> 8.0+</td><td><code>pageport-1.1.0.apk</code></td><td>Universal APK (ARM + x86)</td></tr>
+            <tr><td><b>Windows</b> x64</td><td><code>pageport-1.1.0-windows-amd64.zip</code></td><td>Portable zip; <code>.msi</code> installer</td></tr>
+            <tr><td><b>Linux</b> x64</td><td><code>pageport-1.1.0-linux-amd64.zip</code></td><td>Portable zip; <code>.deb</code> / <code>.rpm</code> installers</td></tr>
+            <tr><td><b>Linux</b> ARM64</td><td><code>pageport-1.1.0-linux-arm64.zip</code></td><td>Portable zip for Raspberry Pi 4/5 and other aarch64 Linux</td></tr>
+            <tr><td><b>macOS</b> Intel</td><td><code>pageport-1.1.0-darwin-amd64.zip</code></td><td>Unsigned <code>.app</code> (see docs for Gatekeeper)</td></tr>
+            <tr><td><b>macOS</b> Apple Silicon</td><td><code>pageport-1.1.0-darwin-arm64.zip</code></td><td>Unsigned <code>.app</code> (see docs for Gatekeeper)</td></tr>
+            <tr><td><b>MCP server</b></td><td><code>pageport-mcp-1.1.0.jar</code></td><td>Any OS with Java 17+; for AI agents/editors</td></tr>
           </tbody>
         </table>
       </div>
@@ -305,7 +305,7 @@
         <div class="step">
           <div class="step-head"><span class="step-num">1</span><h3>Download</h3></div>
           <p>Pick your platform from the release assets and unzip it (or install the APK on Android).</p>
-          <div class="code-block"><code>unzip pageport-1.0.0-windows-amd64.zip &amp;&amp; cd Pageport
+          <div class="code-block"><code>unzip pageport-1.1.0-windows-amd64.zip &amp;&amp; cd Pageport
 ./Pageport.exe</code></div>
         </div>
         <div class="step">
@@ -321,14 +321,14 @@
   "mcpServers": {
     "pageport": {
       "command": "java",
-      "args": ["-jar", "pageport-mcp-1.0.0.jar"]
+      "args": ["-jar", "pageport-mcp-1.1.0.jar"]
     }
   }
 }</code></div>
         </div>
         <div class="step">
-          <div class="step-head"><span class="step-num">4</span><h3>Optional: keep a local docs folder in sync</h3></div>
-          <p>Click <b>Docs folder</b> in Pageport desktop and point it at a normal folder (for example <code>~/Documents/Pageport</code>). Set a <b>Folder in Pageport</b> if you want a parent folder created automatically.</p>
+          <div class="step-head"><span class="step-num">4</span><h3>Optional: mirror or import a local Markdown folder</h3></div>
+          <p>Use <b>Local mirror</b> to keep a folder in sync both ways with external editors, scripts or git. Use <b>Import folder</b> to bring existing <code>.md</code> files in once: source files stay untouched and nothing remains linked. Both let you choose a <b>Folder in Pageport</b>.</p>
           <div class="code-block"><code>~/Documents/project_docs/guide.md              →  Pageport/project_docs/guide.md
 ~/Documents/project_docs/scripts/setup.md      →  Pageport/project_docs/scripts/setup.md</code></div>
         </div>
@@ -358,7 +358,7 @@
         </details>
         <details>
           <summary>Can AI agents edit my notes?</summary>
-          <div class="faq-body">Yes, two ways: the <b>MCP server</b> exposes tools (<code>list_notes</code>, <code>search_notes</code>, <code>read_note</code>, <code>create_note</code>, <code>update_note</code>, <code>list_folders</code>) or the <b>Local docs folder</b> imports Markdown files written by any editor/agent on disk.</div>
+          <div class="faq-body">Yes, two ways: the <b>MCP server</b> exposes tools (<code>list_notes</code>, <code>search_notes</code>, <code>read_note</code>, <code>create_note</code>, <code>update_note</code>, <code>list_folders</code>) or the desktop <b>Local mirror</b> / <b>Import folder</b> work with Markdown files written by any editor or agent on disk.</div>
         </details>
         <details>
           <summary>Is there an iOS or web app?</summary>

@@ -6,7 +6,7 @@ plugins {
   alias(libs.plugins.compose.compiler)
 }
 
-val appVersion = "1.0.0"
+val appVersion = "1.1.0"
 
 val generateAppVersion by tasks.registering {
   val outputDir = layout.buildDirectory.dir("generated/appVersion")
@@ -36,6 +36,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.swing)
   implementation(libs.sqlite.jdbc)
   implementation(libs.kotlinx.serialization.json)
+  implementation(libs.jna)
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
@@ -48,13 +49,14 @@ compose.desktop {
       targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
       packageName = "Pageport"
       packageVersion = appVersion
-      // Shown by Windows Task Manager as the process name: keep it short ("Pageport").
       description = "Pageport"
       vendor = "SergioZ3R0"
       // sqlite-jdbc loads the JDBC driver dynamically, so jdeps does not detect java.sql.
       modules("java.sql")
       windows {
         iconFile.set(file("icons/pageport.ico"))
+        menu = true
+        upgradeUuid = "1e6f3a9c-2b4d-4c8e-9a7f-5d2b1c3e4f60"
       }
       linux {
         iconFile.set(file("icons/pageport.png"))

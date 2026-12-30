@@ -47,6 +47,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -131,6 +132,7 @@ fun NotesListScreen(
   val themePreference by viewModel.themePreference.collectAsStateWithLifecycle()
   val language by viewModel.language.collectAsStateWithLifecycle()
   val updateInfo by viewModel.updateInfo.collectAsStateWithLifecycle()
+  val updateInstall by viewModel.updateInstall.collectAsStateWithLifecycle()
 
   Scaffold(
     topBar = {
@@ -359,12 +361,8 @@ fun NotesListScreen(
     UpdateAvailableDialog(
       update = update,
       currentVersion = BuildConfig.VERSION_NAME,
-      onOpenRelease = {
-        viewModel.dismissUpdate()
-        runCatching {
-          context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
-        }
-      },
+      installState = updateInstall,
+      onInstall = viewModel::installUpdate,
       onSkipVersion = viewModel::skipUpdateVersion,
       onLater = viewModel::dismissUpdate,
     )
@@ -702,15 +700,20 @@ private fun LanguageDialog(current: String, onDismiss: () -> Unit, onSelect: (St
 private fun UpdateAvailableDialog(
   update: AvailableUpdate,
   currentVersion: String,
-  onOpenRelease: () -> Unit,
+  installState: UpdateInstallState,
+  onInstall: () -> Unit,
   onSkipVersion: () -> Unit,
   onLater: () -> Unit,
 ) {
+  val downloading = installState.downloading
   AlertDialog(
-    onDismissRequest = onLater,
+    onDismissRequest = { if (!downloading) onLater() },
     title = { Text(stringResource(R.string.update_dialog_title, update.version)) },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(
+        Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         Text(stringResource(R.string.update_dialog_message, currentVersion, update.version))
         update.releaseName?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
         Text(
@@ -718,15 +721,35 @@ private fun UpdateAvailableDialog(
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (downloading) {
+          LinearProgressIndicator(
+            progress = { (installState.progress ?: 0) / 100f },
+            modifier = Modifier.fillMaxWidth(),
+          )
+          Text(
+            stringResource(R.string.update_downloading, installState.progress ?: 0),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        installState.error?.let { error ->
+          Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
       }
     },
     confirmButton = {
-      Button(onClick = onOpenRelease) { Text(stringResource(R.string.update_open_release)) }
+      Button(onClick = onInstall, enabled = !downloading) {
+        if (downloading) {
+          CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        } else {
+          Text(stringResource(R.string.update_install_now))
+        }
+      }
     },
     dismissButton = {
-      Column(horizontalAlignment = Alignment.End) {
-        TextButton(onClick = onSkipVersion) { Text(stringResource(R.string.update_skip_version, update.version)) }
-        TextButton(onClick = onLater) { Text(stringResource(R.string.update_later)) }
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onSkipVersion, enabled = !downloading) { Text(stringResource(R.string.update_skip)) }
+        TextButton(onClick = onLater, enabled = !downloading) { Text(stringResource(R.string.update_later)) }
       }
     },
   )

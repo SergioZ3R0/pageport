@@ -41,9 +41,10 @@ jobs:
           ./gradlew :desktopApp:createDistributable :desktopApp:packageDeb :desktopApp:packageRpm --console=plain
       - name: Package portable zip (with LICENSE)
         run: |
+          V="${{ steps.version.outputs.version }}"
           APP=desktopApp/build/compose/binaries/main/app/Pageport
           cp LICENSE "$APP/LICENSE"
-          (cd desktopApp/build/compose/binaries/main/app && zip -qr "$GITHUB_WORKSPACE/pageport-${{ steps.version.outputs.version }}-linux-amd64.zip" Pageport)
+          (cd desktopApp/build/compose/binaries/main/app && zip -qr "$GITHUB_WORKSPACE/pageport-${V}-linux-amd64.zip" Pageport)
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -167,21 +168,24 @@ jobs:
       - name: Build Windows app image and MSI
         shell: pwsh
         run: ./gradlew.bat :desktopApp:createDistributable :desktopApp:packageMsi --console=plain
-      - name: Package portable zip (with LICENSE)
+      - name: Package portable zip and MSI (with LICENSE)
         shell: pwsh
         run: |
+          $version = "${{ steps.version.outputs.version }}"
           $app = "desktopApp\build\compose\binaries\main\app\Pageport"
           Copy-Item LICENSE "$app\LICENSE" -Force
-          $zip = "pageport-${{ steps.version.outputs.version }}-windows-amd64.zip"
+          $zip = "pageport-$version-windows-amd64.zip"
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path $app -DestinationPath $zip -CompressionLevel Optimal
+          $msi = Get-ChildItem "desktopApp\build\compose\binaries\main\msi\*.msi" | Select-Object -First 1
+          Copy-Item $msi.FullName "pageport-$version-windows-amd64.msi" -Force
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: pageport-windows-amd64
           path: |
             pageport-*-windows-amd64.zip
-            desktopApp/build/compose/binaries/main/msi/*.msi
+            pageport-*-windows-amd64.msi
       - name: Attach Windows files to the release
         if: github.event_name == 'release'
         shell: pwsh
@@ -190,7 +194,7 @@ jobs:
         run: |
           gh release upload "${{ github.event.release.tag_name }}" `
             "pageport-${{ steps.version.outputs.version }}-windows-amd64.zip" `
-            (Get-ChildItem desktopApp/build/compose/binaries/main/msi/*.msi).FullName --clobber
+            "pageport-${{ steps.version.outputs.version }}-windows-amd64.msi" --clobber
 
   android-apk:
     runs-on: ubuntu-latest

@@ -433,23 +433,43 @@ private fun TaskCard(
           modifier = Modifier.padding(end = 8.dp),
         )
       }
-      if (note.folder.isNotEmpty() || note.tags.isNotEmpty()) {
+      if (note.folder.isNotEmpty()) {
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
           Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
           Spacer(Modifier.width(6.dp))
-          val meta =
-            buildList {
-              if (note.folder.isNotEmpty()) add(note.folder)
-              if (note.tags.isNotEmpty()) add(note.tags.joinToString(" ") { "#$it" })
-            }.joinToString("  ")
           Text(
-            meta,
+            note.folder,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
+        }
+      }
+      if (note.tags.isNotEmpty()) {
+        Spacer(Modifier.height(5.dp))
+        Row(
+          Modifier.fillMaxWidth().padding(end = 8.dp).horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          note.tags.forEach { tag ->
+            Box(
+              Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(accent.copy(alpha = 0.08f))
+                .border(1.dp, accent.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp)
+            ) {
+              Text(
+                tag,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+              )
+            }
+          }
         }
       }
     }

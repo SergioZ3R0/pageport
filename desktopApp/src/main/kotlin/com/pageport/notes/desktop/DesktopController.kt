@@ -29,7 +29,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** UI state holder for one profile of the desktop client (Compose snapshot state + coroutines). */
-class DesktopController(private val container: DesktopContainer, val env: DesktopEnvironment) {
+class DesktopController(
+  private val container: DesktopContainer,
+  val env: DesktopEnvironment,
+  private val onExit: () -> Unit = {},
+) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
   // ---- Connection ---------------------------------------------------------------------------
@@ -102,8 +106,12 @@ class DesktopController(private val container: DesktopContainer, val env: Deskto
   var lastDeleted by mutableStateOf<DeletedBatch?>(null)
   var availableUpdate by mutableStateOf<AvailableUpdate?>(null)
   var updateMessage by mutableStateOf<String?>(null)
+  var updateDownloading by mutableStateOf(false)
+  var updateProgress by mutableStateOf<Int?>(null)
+  var updateError by mutableStateOf<String?>(null)
   private var updateChecking = false
   var showLogsDialog by mutableStateOf(false)
+  var showHelpDialog by mutableStateOf(false)
   private var lastBridgeDiag: String? = null
 
   val selectionNoteCount: Int get() = selection.noteIds.size
@@ -252,29 +260,76 @@ class DesktopController(private val container: DesktopContainer, val env: Deskto
       if (newer != null) {
         if (manual || UpdateChecker.shouldOfferUpdate(newer.version, APP_VERSION, env.global.skippedUpdateVersion)) {
           updateMessage = null
+          updateDownloading = false
+          updateProgress = null
+          updateError = null
           availableUpdate = newer
         }
       } else if (manual) {
         updateMessage =
-          if (check.failed) "Could not check for updates (offline, or the GitHub repository is not public)."
+          if (check.failed) "Could not check for updates (offline or server unavailable)."
           else "You are on the latest version (Pageport $APP_VERSION)."
       }
     }
   }
 
-  fun openUpdatePage() {
+  /** Downloads the matching desktop package and runs the platform update helper. */
+  fun installUpdate() {
     val update = availableUpdate ?: return
-    availableUpdate = null
-    scope.launch { runCatching { DesktopBrowserLauncher().open(update.releaseUrl) } }
+    if (updateDownloading) return
+    val location = DesktopUpdater.currentLocation()
+    if (location == null) {
+      updateError = "Self-update is only available in packaged builds."
+      return
+    }
+    val target =
+      DesktopUpdater.selectTarget(
+        update,
+        installed = DesktopUpdater.isInstalledLocation(location.appDir),
+      )
+    if (target == null) {
+      updateError = "No compatible update package was found for this system."
+      return
+    }
+    scope.launch {
+      updateDownloading = true
+      updateProgress = null
+      updateError = null
+      try {
+        val file =
+          DesktopUpdater.download(target.asset) { percent ->
+            scope.launch { updateProgress = percent }
+          }
+        if (!DesktopUpdater.launchInstaller(location, target, file)) {
+          throw IllegalStateException("Could not start the update helper")
+        }
+        updateDownloading = false
+        availableUpdate = null
+        onExit()
+      } catch (e: Exception) {
+        updateDownloading = false
+        updateError = "Update failed: ${e.message ?: e.javaClass.simpleName}"
+      }
+    }
+  }
+
+  fun openExternalUrl(url: String) {
+    scope.launch { runCatching { DesktopBrowserLauncher().open(url) } }
   }
 
   /** "Don't show again for this release": hidden until a newer release appears. */
   fun skipUpdateVersion() {
+    if (updateDownloading) return
     availableUpdate?.let { env.global.skippedUpdateVersion = it.version }
+    updateError = null
+    updateProgress = null
     availableUpdate = null
   }
 
   fun dismissUpdate() {
+    if (updateDownloading) return
+    updateError = null
+    updateProgress = null
     availableUpdate = null
   }
 
@@ -282,10 +337,13 @@ class DesktopController(private val container: DesktopContainer, val env: Deskto
     updateMessage = null
   }
 
-  // ---- Local docs folder bridge -----------------------------------------------------------
+  // ---- Local mirror (two-way folder bridge) and one-time folder import --------------------
   var localFolder by mutableStateOf(container.settings.localFolder)
   var showFolderDialog by mutableStateOf(false)
   var folderStatus by mutableStateOf<String?>(null)
+  var showImportDialog by mutableStateOf(false)
+  var importBusy by mutableStateOf(false)
+  var importMessage by mutableStateOf<String?>(null)
   private var bridgeBusy = false
 
   init {
@@ -311,7 +369,7 @@ class DesktopController(private val container: DesktopContainer, val env: Deskto
         }
       }
     }
-    // Local docs folder bridge: poll every few seconds while a folder is configured.
+    // Local mirror: poll every few seconds while a folder is configured.
     scope.launch {
       while (isActive) {
         delay(2_500L)
@@ -320,7 +378,7 @@ class DesktopController(private val container: DesktopContainer, val env: Deskto
     }
   }
 
-  // ---- Local docs folder bridge -------------------------------------------------------------
+  // ---- Local mirror (two-way folder bridge) --------------------------------------------------
 
   private suspend fun runBridgeSync(): BridgeReport? {
     val folder = localFolder ?: return null
@@ -347,40 +405,40 @@ class DesktopController(private val container: DesktopContainer, val env: Deskto
           val parts = ArrayList<String>()
           parts += "${report.imported} imported"
           if (report.exported > 0) parts += "${report.exported} exported"
-          folderStatus = "Docs folder: " + parts.joinToString(", ")
+          folderStatus = "Local mirror: " + parts.joinToString(", ")
           if (connected) {
             container.syncManager.sync()
             refresh()
             email = container.settings.accountEmail
           }
         } else {
-          folderStatus = "Docs folder: ${report.exported} exported" + if (report.removed > 0) ", ${report.removed} removed" else ""
+          folderStatus = "Local mirror: ${report.exported} exported" + if (report.removed > 0) ", ${report.removed} removed" else ""
           refresh()
         }
       } else {
         val idle =
           when {
-            report.scanned == 0 && report.createdDirectory -> "Docs folder: folder didn't exist (created empty); check the path"
-            report.scanned == 0 -> "Docs folder: no .md files found"
-            report.unreadable > 0 -> "Docs folder: ${report.unreadable} unreadable .md file(s)"
-            else -> "Docs folder active · ${report.scanned} .md file(s)"
+            report.scanned == 0 && report.createdDirectory -> "Local mirror: folder didn't exist (created empty); check the path"
+            report.scanned == 0 -> "Local mirror: no .md files found"
+            report.unreadable > 0 -> "Local mirror: ${report.unreadable} unreadable .md file(s)"
+            else -> "Local mirror active · ${report.scanned} .md file(s)"
           }
-        if (folderStatus == null || folderStatus?.startsWith("Docs folder active") == true || report.scanned == 0 || report.unreadable > 0) {
+        if (folderStatus == null || folderStatus?.startsWith("Local mirror active") == true || report.scanned == 0 || report.unreadable > 0) {
           folderStatus = idle
         }
         if (report.createdDirectory && report.scanned == 0 && folderStatus != idle) folderStatus = idle
       }
       report
     } catch (e: Exception) {
-      PageportLog.log("Bridge", "docs folder sync failed for '$folder' (target='${container.settings.localFolderTarget}'): ${e.javaClass.simpleName}: ${e.message}")
-      folderStatus = "Docs folder error: ${e.message ?: e.javaClass.simpleName}"
+      PageportLog.log("Bridge", "local mirror sync failed for '$folder' (target='${container.settings.localFolderTarget}'): ${e.javaClass.simpleName}: ${e.message}")
+      folderStatus = "Local mirror error: ${e.message ?: e.javaClass.simpleName}"
       null
     } finally {
       bridgeBusy = false
     }
   }
 
-  /** Pageport folder the docs folder maps to ("" = the Pageport root). */
+  /** Pageport folder the local mirror maps to ("" = the Pageport root). */
   val localFolderTarget: String
     get() = container.settings.localFolderTarget
 
@@ -392,8 +450,8 @@ class DesktopController(private val container: DesktopContainer, val env: Deskto
     container.settings.localFolderTarget = if (cleaned == null) "" else LocalFolderBridge.normalizeTarget(target)
     localFolder = cleaned
     lastBridgeDiag = null
-    PageportLog.log("Bridge", "configured docs folder: raw='${path.orEmpty()}' saved='${cleaned.orEmpty()}' target='${container.settings.localFolderTarget}'")
-    folderStatus = if (cleaned == null) "Docs folder disabled" else null
+    PageportLog.log("Bridge", "configured local mirror: raw='${path.orEmpty()}' saved='${cleaned.orEmpty()}' target='${container.settings.localFolderTarget}'")
+    folderStatus = if (cleaned == null) "Local mirror disabled" else null
     if (cleaned != null) {
       scope.launch { runBridgeSync() }
     }
@@ -401,6 +459,62 @@ class DesktopController(private val container: DesktopContainer, val env: Deskto
 
   fun syncLocalFolderNow() {
     scope.launch { runBridgeSync() }
+  }
+
+  fun openImportFolderDialog() {
+    importMessage = null
+    showImportDialog = true
+  }
+
+  fun importLocalFolder(path: String, target: String = "") {
+    val raw = path.trim().takeIf { it.isNotEmpty() } ?: return
+    if (importBusy) return
+    scope.launch {
+      importBusy = true
+      importMessage = null
+      try {
+        val resolved = runCatching { LocalFolderBridge.resolveFolderPath(raw) }.getOrElse { Paths.get(raw).toAbsolutePath().normalize() }
+        val normalizedTarget = LocalFolderBridge.normalizeTarget(target)
+        val report =
+          withContext(Dispatchers.IO) {
+            if (!java.nio.file.Files.isDirectory(resolved)) {
+              null
+            } else {
+              container.bridge.importFolder(resolved, rootFolder = normalizedTarget)
+            }
+          }
+        if (report == null) {
+          importMessage = "Folder not found: $resolved"
+          return@launch
+        }
+        val parts = ArrayList<String>()
+        if (report.imported > 0) parts += "${report.imported} new note(s)"
+        if (report.updated > 0) parts += "${report.updated} updated"
+        if (report.skipped > 0) parts += "${report.skipped} already up to date"
+        if (report.unreadable > 0) parts += "${report.unreadable} unreadable"
+        importMessage =
+          if (report.scanned == 0) {
+            "No .md files found in ${report.resolvedFolder}"
+          } else {
+            "Imported ${report.scanned} .md file(s)" +
+              (if (parts.isNotEmpty()) ": " + parts.joinToString(", ") else "") +
+              ". Source files were not modified."
+          }
+        if (report.changed > 0) {
+          refresh()
+          if (connected) {
+            container.syncManager.sync()
+            refresh()
+            email = container.settings.accountEmail
+          }
+        }
+      } catch (e: Exception) {
+        PageportLog.log("Import", "folder import failed for '$raw': ${e.javaClass.simpleName}: ${e.message}")
+        importMessage = "Import failed: ${e.message ?: e.javaClass.simpleName}"
+      } finally {
+        importBusy = false
+      }
+    }
   }
 
   // ---- Derived views ------------------------------------------------------------------------

@@ -107,13 +107,19 @@
     <!-- Actualizaciones -->
     <string name="update_check">Buscar actualizaciones</string>
     <string name="update_dialog_title">Actualización disponible: Pageport %1$s</string>
-    <string name="update_dialog_message">Tienes instalada la versión %1$s de Pageport. La versión %2$s está disponible en GitHub.</string>
-    <string name="update_dialog_hint">Abre la página de la release para descargarla e instalarla. Si omites esta versión no se te volverá a avisar hasta que salga una más nueva.</string>
+    <string name="update_dialog_message">Tienes instalada la versión %1$s. La versión %2$s está disponible.</string>
+    <string name="update_dialog_hint">Pulsa Actualizar ahora para descargarla e instalarla directamente. Android te pedirá confirmar la instalación. Si omites esta versión no se te volverá a avisar hasta que salga una más nueva.</string>
     <string name="update_open_release">Abrir página de la release</string>
+    <string name="update_install_now">Actualizar ahora</string>
+    <string name="update_downloading">Descargando… %1$d%%</string>
+    <string name="update_allow_install">Permite instalar apps desde esta app en Ajustes y pulsa Actualizar ahora de nuevo.</string>
+    <string name="update_no_apk">Esta versión no tiene APK de Android disponible.</string>
+    <string name="update_install_error">No se pudo descargar la actualización: %1$s</string>
+    <string name="update_skip">Omitir</string>
     <string name="update_skip_version">No mostrar más para la %1$s</string>
     <string name="update_later">Más tarde</string>
     <string name="update_up_to_date">Ya tienes la última versión.</string>
-    <string name="update_check_failed">No se pudieron buscar actualizaciones (sin conexión o repositorio no público).</string>
+    <string name="update_check_failed">No se pudieron buscar actualizaciones (sin conexión o servidor no disponible).</string>
 
     <!-- Banner de sincronización -->
     <string name="banner_local_only">Solo en este móvil · Sin copia en Drive</string>

@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.1.0
+
+First stable feature release after 1.0.0. Desktop UI overhaul, Local mirror and Import folder,
+in-app updates, theme-aware window chrome and Android task-board polish.
+
+- **Desktop UI**: folder open/closed and note/task status icons in the tree, tabs and editor;
+  task-board tags as bordered chips colored by status; eye icon in the tab bar toggles Markdown
+  preview; settings menu (Theme, Local mirror, Import folder, OAuth, Help & shortcuts) and log
+  icon in the status bar; Help dialog with shortcuts and license; sidebar toggle in the
+  full-width status bar; visible resize handle for the sidebar; mouse-wheel horizontal
+  scrolling on the tab bar; Windows native title bar follows the active theme via DWM;
+  Linux gets a themed client-side title bar with minimize/maximize/close controls.
+- **Local mirror & Import folder**: replaced the old "Docs folder" with a clearly named two-way
+  **Local mirror** and a one-time **Import folder** that copies Markdown recursively into
+  Pageport without modifying or linking the source files. Existing notes matched by front
+  matter id are updated; unchanged plain Markdown duplicates are skipped.
+- **In-app updates**: update dialog can download and install the matching release directly on
+  Android (APK via Android package installer, same app id/signature) and desktop (Windows
+  MSI/portable zip, Linux deb/rpm/portable zip, macOS app zip), then restart the app.
+- **Android**: task-board tags shown as bordered chips; app label/title updated for the
+  development channel; Android manifest includes install-packages permission and FileProvider.
+- **Development channel (`pageport-devel`)**: separate app/package/binary name, data directory
+  and Android application id (`com.pageport.notes.devel`) so development builds can be installed
+  alongside stable Pageport; releases use `pageport-devel-*` asset names and a clean public repo.
+- **Build**: Windows MSI creates a Start menu shortcut and has a stable upgrade UUID; CI builds
+  use separate artifact names for devel and stable.
+- Tests: 67 shared + 36 desktop + 4 MCP = 107.
+
 ## 1.0.0
 
 First public-release cut (1.0.0). Adds the license, static docs site, macOS builds, Linux ARM64

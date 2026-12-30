@@ -293,7 +293,7 @@ class McpServer(
   }
 
   companion object {
-    const val SERVER_VERSION = "1.0.0"
+    const val SERVER_VERSION = "1.1.0"
     const val DEFAULT_PROTOCOL_VERSION = "2024-11-05"
     val SUPPORTED_PROTOCOL_VERSIONS = listOf("2024-11-05", "2025-03-26", "2025-06-18")
   }

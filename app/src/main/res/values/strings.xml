@@ -107,13 +107,19 @@
     <!-- Updates -->
     <string name="update_check">Check for updates</string>
     <string name="update_dialog_title">Update available: Pageport %1$s</string>
-    <string name="update_dialog_message">You have Pageport %1$s installed. Version %2$s is available on GitHub.</string>
-    <string name="update_dialog_hint">Open the release page to download and install it. If you skip this release you won\'t be reminded again until a newer version comes out.</string>
+    <string name="update_dialog_message">You have version %1$s installed. Version %2$s is available.</string>
+    <string name="update_dialog_hint">Tap Update now to download and install it directly. Android will ask you to confirm the installation. If you skip this version you won\'t be reminded again until a newer one comes out.</string>
     <string name="update_open_release">Open release page</string>
+    <string name="update_install_now">Update now</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_allow_install">Allow installs from this app in Settings, then tap Update now again.</string>
+    <string name="update_no_apk">This release has no Android APK available.</string>
+    <string name="update_install_error">Could not download the update: %1$s</string>
+    <string name="update_skip">Skip</string>
     <string name="update_skip_version">Don\'t show again for %1$s</string>
     <string name="update_later">Later</string>
     <string name="update_up_to_date">You are on the latest version.</string>
-    <string name="update_check_failed">Could not check for updates (offline, or the GitHub repository is not public).</string>
+    <string name="update_check_failed">Could not check for updates (offline or server unavailable).</string>
 
     <!-- Sync banner -->
     <string name="banner_local_only">On this phone only · No Drive backup</string>

@@ -30,7 +30,7 @@ For security issues, please do not open a public issue. Contact the maintainer p
    - Android SDK platform 36 and build-tools 37 for the Android app
 4. Build and test:
    ```bash
-   # Tests: 66 shared + 29 desktop + 4 MCP
+   # Tests: 67 shared + 36 desktop + 4 MCP
    ./gradlew :shared:test :desktopApp:test :mcp:test
 
    # Android APK

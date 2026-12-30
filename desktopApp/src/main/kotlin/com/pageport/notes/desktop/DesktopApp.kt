@@ -1,5 +1,6 @@
 package com.pageport.notes.desktop
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -56,8 +59,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -66,6 +81,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +95,7 @@ import com.pageport.notes.core.TaskStatus
 import com.pageport.notes.core.ThemeCatalog
 import com.pageport.notes.core.ThemeId
 import com.pageport.notes.core.ThemePalette
+import java.awt.Cursor
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -108,7 +125,10 @@ fun DesktopApp(controller: DesktopController) {
   controller.availableUpdate?.let { update ->
     UpdateAvailableDialog(
       update = update,
-      onOpen = controller::openUpdatePage,
+      downloading = controller.updateDownloading,
+      progress = controller.updateProgress,
+      error = controller.updateError,
+      onInstall = controller::installUpdate,
       onSkip = controller::skipUpdateVersion,
       onLater = controller::dismissUpdate,
     )
@@ -124,29 +144,59 @@ fun DesktopApp(controller: DesktopController) {
 }
 
 @Composable
-private fun UpdateAvailableDialog(update: AvailableUpdate, onOpen: () -> Unit, onSkip: () -> Unit, onLater: () -> Unit) {
+private fun UpdateAvailableDialog(
+  update: AvailableUpdate,
+  downloading: Boolean,
+  progress: Int?,
+  error: String?,
+  onInstall: () -> Unit,
+  onSkip: () -> Unit,
+  onLater: () -> Unit,
+) {
   AlertDialog(
-    onDismissRequest = onLater,
+    onDismissRequest = { if (!downloading) onLater() },
     title = { Text("Update available: Pageport ${update.version}") },
     text = {
       Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-          "You have Pageport $APP_VERSION installed. Version ${update.version} is available on GitHub.",
+          "You have Pageport $APP_VERSION installed. Version ${update.version} is available.",
           style = MaterialTheme.typography.bodyMedium,
         )
         update.releaseName?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
         Text(
-          "Open the release page to download and install it. If you skip this release you won't be reminded again until a newer version comes out.",
+          "Click Update now to download and install the update automatically. The app will restart when it finishes. If you skip this release you won't be reminded again until a newer version comes out.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (downloading) {
+          LinearProgressIndicator(
+            progress = { (progress ?: 0) / 100f },
+            modifier = Modifier.fillMaxWidth(),
+          )
+          Text(
+            if (progress != null) "Downloading… $progress%" else "Downloading…",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        error?.let {
+          Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
       }
     },
-    confirmButton = { Button(onClick = onOpen) { Text("Open release page") } },
+    confirmButton = {
+      Button(onClick = onInstall, enabled = !downloading) {
+        if (downloading) {
+          CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        } else {
+          Text("Update now")
+        }
+      }
+    },
     dismissButton = {
       Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = onSkip) { Text("Don't show again for ${update.version}") }
-        TextButton(onClick = onLater) { Text("Later") }
+        TextButton(onClick = onSkip, enabled = !downloading) { Text("Skip") }
+        TextButton(onClick = onLater, enabled = !downloading) { Text("Later") }
       }
     },
   )
@@ -243,40 +293,28 @@ private fun SetupPane(controller: DesktopController) {
 @Composable
 private fun MainShell(c: DesktopController) {
   Column(Modifier.fillMaxSize()) {
-    Row(
-      Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      TextButton(onClick = c::toggleSidebar, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-        Text("☰", style = MaterialTheme.typography.titleMedium)
-      }
-      Spacer(Modifier.width(4.dp))
-      Text("Pageport", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-      Spacer(Modifier.weight(1f))
-      // Google Drive sync status, Sync now and OAuth setup live in the bottom status bar.
-      TextButton(onClick = c::toggleTaskBoard) { Text(if (c.showTaskBoard) "Notes" else "Tasks") }
-      TextButton(onClick = c::togglePreview, enabled = c.activeNoteId != null) { Text(if (c.showPreview) "Edit" else "Preview") }
-      TextButton(onClick = c::toggleOutline) { Text("Outline") }
-      TextButton(onClick = { c.showThemeDialog = true }) { Text("Theme") }
-      TextButton(onClick = { c.showFolderDialog = true }) { Text("Docs folder") }
-      TextButton(onClick = { c.showLogsDialog = true }) { Text("Logs") }
-    }
-    HorizontalDivider()
-
     Row(Modifier.weight(1f).fillMaxWidth()) {
       if (c.sidebarVisible) {
         SidebarPane(c, Modifier.width(c.sidebarWidth.dp).fillMaxHeight())
         val density = LocalDensity.current
         Box(
           Modifier
-            .width(5.dp)
+            .width(7.dp)
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
             .draggable(
               orientation = Orientation.Horizontal,
-              state = rememberDraggableState { delta -> c.sidebarWidth = (c.sidebarWidth + delta / density.density).coerceIn(200f, 480f) },
-            )
-        )
+              state = rememberDraggableState { delta -> c.sidebarWidth = (c.sidebarWidth + delta / density.density).coerceIn(200f, 620f) },
+            ),
+          contentAlignment = Alignment.Center,
+        ) {
+          Box(
+            Modifier
+              .width(1.dp)
+              .fillMaxHeight()
+              .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+          )
+        }
       }
       Column(Modifier.weight(1f).fillMaxHeight()) {
         if (c.showTaskBoard) {
@@ -302,14 +340,18 @@ private fun MainShell(c: DesktopController) {
             }
           }
         }
-        HorizontalDivider()
-        StatusBar(c)
       }
     }
+    HorizontalDivider()
+    StatusBar(c)
   }
 
   if (c.showFolderDialog) {
     FolderBridgeDialog(c)
+  }
+
+  if (c.showImportDialog) {
+    ImportFolderDialog(c)
   }
 
   if (c.showProfilesDialog) {
@@ -318,6 +360,10 @@ private fun MainShell(c: DesktopController) {
 
   if (c.showLogsDialog) {
     LogsDialog(c)
+  }
+
+  if (c.showHelpDialog) {
+    HelpDialog(c)
   }
 
   if (c.showNewFolderDialog) {
@@ -386,6 +432,188 @@ private fun MainShell(c: DesktopController) {
       },
       dismissButton = { TextButton(onClick = { c.showBulkDeleteDialog = false }) { Text("Cancel") } },
     )
+  }
+}
+
+private val MarkdownIconColor = Color(0xFF519ABA)
+
+@Composable
+private fun FolderIcon(
+  expanded: Boolean,
+  color: Color,
+  size: Dp = 16.dp,
+  modifier: Modifier = Modifier,
+) {
+  Canvas(modifier.size(size)) { drawFolderGlyph(color, expanded) }
+}
+
+@Composable
+private fun NoteIcon(status: String, size: Dp = 16.dp, modifier: Modifier = Modifier) {
+  Canvas(modifier.size(size)) {
+    val canonical = TaskStatus.normalize(status)
+    if (canonical.isEmpty()) {
+      drawMarkdownGlyph(MarkdownIconColor)
+    } else {
+      drawTaskGlyph(canonical, desktopTaskStatusColor(canonical))
+    }
+  }
+}
+
+private fun DrawScope.drawFolderGlyph(color: Color, expanded: Boolean) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.09f
+  val left = w * 0.08f
+  val right = w * 0.92f
+  val top = h * 0.16f
+  val bottom = h * 0.86f
+  val tabEnd = w * 0.42f
+  if (!expanded) {
+    val back = h * 0.30f
+    val path =
+      Path().apply {
+        moveTo(left, top)
+        lineTo(tabEnd, top)
+        lineTo(tabEnd + w * 0.10f, back)
+        lineTo(right, back)
+        lineTo(right, bottom)
+        lineTo(left, bottom)
+        close()
+      }
+    drawPath(path, color.copy(alpha = 0.14f))
+    drawPath(path, color, style = Stroke(width = stroke, join = StrokeJoin.Round))
+    return
+  }
+  val backDrop = h * 0.32f
+  val backPath =
+    Path().apply {
+      moveTo(left, top)
+      lineTo(tabEnd, top)
+      lineTo(tabEnd + w * 0.10f, backDrop)
+      lineTo(w * 0.90f, backDrop)
+      lineTo(w * 0.90f, bottom)
+      lineTo(left, bottom)
+      close()
+    }
+  drawPath(backPath, color.copy(alpha = 0.20f))
+  drawPath(backPath, color.copy(alpha = 0.85f), style = Stroke(width = stroke, join = StrokeJoin.Round))
+  val front =
+    Path().apply {
+      moveTo(w * 0.15f, h * 0.44f)
+      lineTo(w * 0.96f, h * 0.44f)
+      lineTo(w * 0.80f, h * 0.90f)
+      lineTo(w * 0.03f, h * 0.90f)
+      close()
+    }
+  drawPath(front, color.copy(alpha = 0.52f))
+  drawPath(front, color, style = Stroke(width = stroke, join = StrokeJoin.Round))
+}
+
+private fun DrawScope.drawMarkdownGlyph(color: Color) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.095f
+  val left = w * 0.20f
+  val right = w * 0.80f
+  val top = h * 0.08f
+  val bottom = h * 0.92f
+  val fold = w * 0.22f
+  val page =
+    Path().apply {
+      moveTo(left, top)
+      lineTo(right - fold, top)
+      lineTo(right, top + fold)
+      lineTo(right, bottom)
+      lineTo(left, bottom)
+      close()
+    }
+  drawPath(page, color.copy(alpha = 0.16f))
+  drawPath(page, color, style = Stroke(width = stroke, join = StrokeJoin.Round))
+  drawLine(
+    color,
+    Offset(right - fold, top),
+    Offset(right - fold, top + fold),
+    strokeWidth = stroke,
+    cap = StrokeCap.Round,
+  )
+  drawLine(
+    color.copy(alpha = 0.65f),
+    Offset(right - fold, top + fold),
+    Offset(right, top + fold),
+    strokeWidth = stroke * 0.75f,
+    cap = StrokeCap.Round,
+  )
+  val lineStart = left + w * 0.12f
+  drawLine(
+    color,
+    Offset(lineStart, h * 0.48f),
+    Offset(right - w * 0.16f, h * 0.48f),
+    strokeWidth = stroke * 0.8f,
+    cap = StrokeCap.Round,
+  )
+  drawLine(
+    color,
+    Offset(lineStart, h * 0.66f),
+    Offset(right - w * 0.26f, h * 0.66f),
+    strokeWidth = stroke * 0.8f,
+    cap = StrokeCap.Round,
+  )
+}
+
+private fun DrawScope.drawTaskGlyph(status: String, color: Color) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.105f
+  val inset = w * 0.16f
+  val topLeft = Offset(inset, inset)
+  val box = Size(w - inset * 2f, h - inset * 2f)
+  val radius = CornerRadius(w * 0.20f, w * 0.20f)
+  when (status) {
+    TaskStatus.TODO -> {
+      drawRoundRect(color.copy(alpha = 0.10f), topLeft, box, radius)
+      drawRoundRect(color, topLeft, box, radius, style = Stroke(width = stroke))
+    }
+    TaskStatus.IN_PROGRESS -> {
+      drawRoundRect(color.copy(alpha = 0.16f), topLeft, box, radius)
+      drawRoundRect(color, topLeft, box, radius, style = Stroke(width = stroke))
+      drawCircle(color, radius = w * 0.14f, center = Offset(w * 0.5f, h * 0.5f))
+    }
+    TaskStatus.ON_HOLD -> {
+      drawRoundRect(color.copy(alpha = 0.12f), topLeft, box, radius)
+      drawRoundRect(color, topLeft, box, radius, style = Stroke(width = stroke))
+      drawLine(
+        color,
+        Offset(w * 0.41f, h * 0.36f),
+        Offset(w * 0.41f, h * 0.64f),
+        strokeWidth = stroke * 1.15f,
+        cap = StrokeCap.Round,
+      )
+      drawLine(
+        color,
+        Offset(w * 0.59f, h * 0.36f),
+        Offset(w * 0.59f, h * 0.64f),
+        strokeWidth = stroke * 1.15f,
+        cap = StrokeCap.Round,
+      )
+    }
+    TaskStatus.DONE -> {
+      drawRoundRect(color, topLeft, box, radius)
+      val check =
+        Path().apply {
+          moveTo(w * 0.29f, h * 0.52f)
+          lineTo(w * 0.44f, h * 0.67f)
+          lineTo(w * 0.72f, h * 0.35f)
+        }
+      drawPath(
+        check,
+        Color.White,
+        style = Stroke(width = stroke * 1.25f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+      )
+    }
+    else -> {
+      drawRoundRect(color.copy(alpha = 0.12f), topLeft, box, radius)
+      drawRoundRect(color, topLeft, box, radius, style = Stroke(width = stroke))
+    }
   }
 }
 
@@ -496,6 +724,8 @@ private fun SidebarPane(c: DesktopController, modifier: Modifier = Modifier) {
             Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(6.dp)).clickable { c.openNote(note) }.padding(horizontal = 8.dp, vertical = 6.dp)
           ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+              NoteIcon(note.status, size = 14.dp)
+              Spacer(Modifier.width(5.dp))
               Text(
                 note.title.ifBlank { "Untitled" },
                 style = MaterialTheme.typography.bodyMedium,
@@ -552,6 +782,12 @@ private fun SidebarPane(c: DesktopController, modifier: Modifier = Modifier) {
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text("▾", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(16.dp))
+          Spacer(Modifier.width(3.dp))
+          FolderIcon(
+            expanded = true,
+            color = if (c.selectedFolder.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(Modifier.width(6.dp))
           Text("Pageport", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         FolderChildren(c, folder = "", depth = 0)
@@ -643,6 +879,12 @@ private fun FolderNode(c: DesktopController, path: String, name: String, depth: 
           }
         ),
     )
+    Spacer(Modifier.width(3.dp))
+    FolderIcon(
+      expanded = expanded,
+      color = if (selected && !c.selectionMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.width(6.dp))
     Text(
       name,
       style = MaterialTheme.typography.bodyMedium,
@@ -708,13 +950,16 @@ private fun TreeNoteRow(c: DesktopController, note: LocalNote, depth: Int) {
           onDragCancel = { c.cancelDrag() },
         )
       }
-      .padding(start = if (c.selectionMode) 8.dp else 22.dp, top = 4.dp, bottom = 4.dp, end = 2.dp),
+      .padding(start = if (c.selectionMode) 6.dp else 25.dp, top = 4.dp, bottom = 4.dp, end = 2.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (c.selectionMode) {
       TreeCheck(checked = checked, onClick = { c.toggleNoteSelected(note.id) })
-      Spacer(Modifier.width(6.dp))
+      Spacer(Modifier.width(4.dp))
+      Spacer(Modifier.width(19.dp))
     }
+    NoteIcon(note.status)
+    Spacer(Modifier.width(6.dp))
     Text(
       note.title.ifBlank { "Untitled" },
       style = MaterialTheme.typography.bodyMedium,
@@ -799,22 +1044,48 @@ private fun SmallMenuButton(items: List<Pair<String, () -> Unit>>) {
 @Composable
 private fun TabStrip(c: DesktopController) {
   if (c.openTabs.isEmpty()) return
+  val scrollState = rememberScrollState()
   Row(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 6.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    c.openTabs.forEach { id ->
+    Row(
+      Modifier
+        .weight(1f)
+        .pointerInput(scrollState) {
+          awaitPointerEventScope {
+            while (true) {
+              val event = awaitPointerEvent(PointerEventPass.Initial)
+              if (event.type == PointerEventType.Scroll) {
+                val change = event.changes.firstOrNull() ?: continue
+                val delta = change.scrollDelta
+                val amount = if (kotlin.math.abs(delta.x) > kotlin.math.abs(delta.y)) delta.x else delta.y
+                if (amount != 0f) {
+                  scrollState.dispatchRawDelta(amount * 100f)
+                  change.consume()
+                }
+              }
+            }
+          }
+        }
+        .horizontalScroll(scrollState),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      c.openTabs.forEach { id ->
       val active = c.activeNoteId == id
       val note = c.allNotes.firstOrNull { it.id == id && !it.deleted }
       val title = if (active) c.editorTitle.ifBlank { "Untitled" } else note?.title?.ifBlank { "Untitled" } ?: "Untitled"
+      val status = if (active) c.editorStatus else note?.status.orEmpty()
       Row(
         Modifier.padding(end = 4.dp)
           .clip(RoundedCornerShape(6.dp))
           .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
           .clickable { c.activateTab(id) }
-          .padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+          .padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
+        NoteIcon(status, size = 14.dp)
+        Spacer(Modifier.width(5.dp))
         Text(
           title,
           style = MaterialTheme.typography.bodySmall,
@@ -831,6 +1102,17 @@ private fun TabStrip(c: DesktopController) {
           modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { c.closeTab(id) }.padding(horizontal = 4.dp),
         )
       }
+      }
+    }
+    if (c.activeNoteId != null) {
+      Spacer(Modifier.width(4.dp))
+      Box(
+        Modifier.clip(RoundedCornerShape(4.dp))
+          .clickable(onClick = c::togglePreview)
+          .padding(horizontal = 5.dp, vertical = 4.dp)
+      ) {
+        EyeToggleIcon(active = c.showPreview)
+      }
     }
   }
 }
@@ -838,22 +1120,26 @@ private fun TabStrip(c: DesktopController) {
 @Composable
 private fun EditorPane(c: DesktopController, modifier: Modifier = Modifier) {
   Column(modifier.padding(horizontal = 26.dp, vertical = 14.dp)) {
-    BasicTextField(
-      value = c.editorTitle,
-      onValueChange = c::onTitleChange,
-      textStyle = MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold),
-      cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-      singleLine = true,
-      modifier = Modifier.fillMaxWidth(),
-      decorationBox = { inner ->
-        Box {
-          if (c.editorTitle.isEmpty()) {
-            Text("Title", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      NoteIcon(c.editorStatus, size = 22.dp)
+      Spacer(Modifier.width(8.dp))
+      BasicTextField(
+        value = c.editorTitle,
+        onValueChange = c::onTitleChange,
+        textStyle = MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        singleLine = true,
+        modifier = Modifier.weight(1f),
+        decorationBox = { inner ->
+          Box {
+            if (c.editorTitle.isEmpty()) {
+              Text("Title", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+            }
+            inner()
           }
-          inner()
-        }
-      },
-    )
+        },
+      )
+    }
     Spacer(Modifier.height(4.dp))
     Text(
       "Folder: " + if (c.editorFolder.isEmpty()) "Pageport" else "Pageport / ${c.editorFolder}",
@@ -903,12 +1189,16 @@ private fun PreviewPane(c: DesktopController, modifier: Modifier = Modifier) {
     }
   }
   Column(modifier.padding(horizontal = 26.dp, vertical = 14.dp)) {
-    Text(
-      c.editorTitle.ifBlank { "Untitled" },
-      style = MaterialTheme.typography.headlineSmall,
-      fontWeight = FontWeight.SemiBold,
-      color = MaterialTheme.colorScheme.onSurface,
-    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      NoteIcon(c.editorStatus, size = 22.dp)
+      Spacer(Modifier.width(8.dp))
+      Text(
+        c.editorTitle.ifBlank { "Untitled" },
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
     if (c.editorTags.isNotEmpty()) {
       Spacer(Modifier.height(6.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1013,74 +1303,370 @@ private fun StatusLink(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun StatusBar(c: DesktopController) {
-  Row(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 10.dp, vertical = 5.dp),
-    verticalAlignment = Alignment.CenterVertically,
+  var settingsOpen by remember { mutableStateOf(false) }
+  BoxWithConstraints(
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 10.dp, vertical = 5.dp)
   ) {
-    // Bottom-left corner: current version (click it to check for updates manually).
-    StatusLink("Pageport $APP_VERSION", onClick = { c.checkForUpdates(manual = true) })
-    Spacer(Modifier.width(6.dp))
-    if (c.syncState is DesktopSyncState.Syncing) {
-      CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 1.5.dp)
+    val showWords = maxWidth >= 1120.dp
+    val showFolder = maxWidth >= 1000.dp
+    val showMirror = maxWidth >= 800.dp
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Box(
+        Modifier.clip(RoundedCornerShape(4.dp))
+          .clickable(onClick = c::toggleSidebar)
+          .padding(horizontal = 4.dp, vertical = 2.dp)
+      ) {
+        SidebarToggleIcon(active = c.sidebarVisible)
+      }
       Spacer(Modifier.width(4.dp))
+      // Bottom-left corner: current version (click it to check for updates manually).
+      StatusLink("Pageport $APP_VERSION", onClick = { c.checkForUpdates(manual = true) })
+      Spacer(Modifier.width(6.dp))
+      if (c.syncState is DesktopSyncState.Syncing) {
+        CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 1.5.dp)
+        Spacer(Modifier.width(4.dp))
+      }
+      Text(syncText(c), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      if (c.connected && c.syncState !is DesktopSyncState.Syncing) {
+        Spacer(Modifier.width(4.dp))
+        StatusLink("Sync now", onClick = c::refreshNow)
+      }
+      c.lastDeleted?.let { batch ->
+        Spacer(Modifier.width(8.dp))
+        Text(batch.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        StatusLink("Undo", onClick = c::undoDelete)
+      }
+      Spacer(Modifier.weight(1f))
+      if (showWords && c.activeNoteId != null) {
+        val words = c.editorBody.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+        Text("$words words  ·  Markdown", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(14.dp))
+      }
+      if (showFolder) {
+        Text(
+          "Folder: " + if (c.selectedFolder.isEmpty()) "Pageport" else "Pageport / ${c.selectedFolder}",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.widthIn(max = 180.dp),
+        )
+      }
+      if (showMirror && c.localFolder != null) {
+        if (showFolder) Spacer(Modifier.width(14.dp))
+        Text(
+          c.folderStatus ?: "Local mirror active",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.primary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.widthIn(max = 200.dp),
+        )
+      }
+      Spacer(Modifier.width(10.dp))
+      Box(
+        Modifier.clip(RoundedCornerShape(4.dp))
+          .clickable(onClick = c::toggleTaskBoard)
+          .padding(horizontal = 4.dp, vertical = 2.dp)
+      ) {
+        TasksToggleIcon(active = c.showTaskBoard)
+      }
+      Spacer(Modifier.width(2.dp))
+      Box {
+        Box(
+          Modifier.clip(RoundedCornerShape(4.dp))
+            .clickable { settingsOpen = true }
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+        ) {
+          SettingsSlidersIcon(size = 16.dp)
+        }
+        DropdownMenu(expanded = settingsOpen, onDismissRequest = { settingsOpen = false }) {
+          DropdownMenuItem(
+            text = { Text("Theme…") },
+            onClick = {
+              settingsOpen = false
+              c.showThemeDialog = true
+            },
+          )
+          DropdownMenuItem(
+            text = { Text("Local mirror…") },
+            onClick = {
+              settingsOpen = false
+              c.showFolderDialog = true
+            },
+          )
+          DropdownMenuItem(
+            text = { Text("Import folder…") },
+            onClick = {
+              settingsOpen = false
+              c.openImportFolderDialog()
+            },
+          )
+          HorizontalDivider()
+          DropdownMenuItem(
+            text = { Text(if (c.connected) "Google Cloud OAuth setup…" else "Connect Google Drive…") },
+            onClick = {
+              settingsOpen = false
+              c.openSetup()
+            },
+          )
+          HorizontalDivider()
+          DropdownMenuItem(
+            text = { Text("Help & shortcuts…") },
+            onClick = {
+              settingsOpen = false
+              c.showHelpDialog = true
+            },
+          )
+        }
+      }
+      Spacer(Modifier.width(2.dp))
+      Box(
+        Modifier.clip(RoundedCornerShape(4.dp))
+          .clickable { c.showLogsDialog = true }
+          .padding(horizontal = 4.dp, vertical = 2.dp)
+      ) {
+        LogsStatusIcon()
+      }
+      if (c.activeNoteId != null && !c.showTaskBoard) {
+        Spacer(Modifier.width(2.dp))
+        Box(
+          Modifier.clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = c::toggleOutline)
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+        ) {
+          OutlineToggleIcon(active = c.showOutline)
+        }
+      }
     }
-    Text(syncText(c), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    if (c.connected && c.syncState !is DesktopSyncState.Syncing) {
-      Spacer(Modifier.width(4.dp))
-      StatusLink("Sync now", onClick = c::refreshNow)
-    }
-    c.lastDeleted?.let { batch ->
-      Spacer(Modifier.width(8.dp))
-      Text(batch.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-      StatusLink("Undo", onClick = c::undoDelete)
-    }
-    Spacer(Modifier.weight(1f))
-    if (c.activeNoteId != null) {
-      val words = c.editorBody.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
-      Text("$words words  ·  Markdown", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Spacer(Modifier.width(14.dp))
-    }
-    Text(
-      "Folder: " + if (c.selectedFolder.isEmpty()) "Pageport" else "Pageport / ${c.selectedFolder}",
-      style = MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (c.localFolder != null) {
-      Spacer(Modifier.width(14.dp))
-      Text(
-        c.folderStatus ?: "Docs folder active",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.widthIn(max = 260.dp),
-      )
-    }
-    Spacer(Modifier.width(10.dp))
-    StatusLink(if (c.connected) "Google Cloud OAuth setup" else "Connect Google Drive", onClick = c::openSetup)
   }
 }
 
-// ---- Local docs folder dialog ----------------------------------------------------------------
+@Composable
+private fun SidebarToggleIcon(active: Boolean, size: Dp = 16.dp) {
+  val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(Modifier.size(size)) { drawSidebarGlyph(tint) }
+}
+
+private fun DrawScope.drawSidebarGlyph(color: Color) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.095f
+  drawLine(
+    color,
+    Offset(w * 0.20f, h * 0.14f),
+    Offset(w * 0.20f, h * 0.86f),
+    strokeWidth = stroke,
+    cap = StrokeCap.Round,
+  )
+  for (fraction in listOf(0.32f, 0.68f)) {
+    val y = h * fraction
+    drawLine(
+      color,
+      Offset(w * 0.20f, y),
+      Offset(w * 0.42f, y),
+      strokeWidth = stroke,
+      cap = StrokeCap.Round,
+    )
+    val topLeft = Offset(w * 0.48f, h * (fraction - 0.10f))
+    val box = Size(w * 0.40f, h * 0.20f)
+    val radius = CornerRadius(w * 0.07f, w * 0.07f)
+    drawRoundRect(color.copy(alpha = 0.22f), topLeft, box, radius)
+    drawRoundRect(color, topLeft, box, radius, style = Stroke(width = stroke * 0.85f))
+  }
+}
+
+@Composable
+private fun TasksToggleIcon(active: Boolean, size: Dp = 16.dp) {
+  val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(Modifier.size(size)) { drawTasksGlyph(tint, active) }
+}
+
+private fun DrawScope.drawTasksGlyph(color: Color, active: Boolean) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.085f
+  val columns = listOf(0.10f to 0.56f, 0.39f to 0.78f, 0.68f to 0.62f)
+  for ((xFraction, heightFraction) in columns) {
+    val topLeft = Offset(w * xFraction, h * 0.12f)
+    val box = Size(w * 0.22f, h * (heightFraction - 0.12f))
+    val radius = CornerRadius(w * 0.06f, w * 0.06f)
+    drawRoundRect(
+      color.copy(alpha = if (active) 0.30f else 0.12f),
+      topLeft,
+      box,
+      radius,
+    )
+    drawRoundRect(
+      color,
+      topLeft,
+      box,
+      radius,
+      style = Stroke(width = stroke, join = StrokeJoin.Round),
+    )
+  }
+}
+
+@Composable
+private fun OutlineToggleIcon(active: Boolean, size: Dp = 16.dp) {
+  val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(Modifier.size(size)) { drawOutlineGlyph(tint, active) }
+}
+
+@Composable
+private fun EyeToggleIcon(active: Boolean, size: Dp = 16.dp) {
+  val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(Modifier.size(size)) { drawEyeGlyph(tint, active) }
+}
+
+@Composable
+private fun SettingsSlidersIcon(size: Dp = 18.dp) {
+  val tint = MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(Modifier.size(size)) { drawSlidersGlyph(tint) }
+}
+
+@Composable
+private fun LogsStatusIcon(size: Dp = 16.dp) {
+  val tint = MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(Modifier.size(size)) { drawLogsGlyph(tint) }
+}
+
+private fun DrawScope.drawEyeGlyph(color: Color, active: Boolean) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.09f
+  val eye =
+    Path().apply {
+      moveTo(w * 0.08f, h * 0.50f)
+      cubicTo(w * 0.28f, h * 0.18f, w * 0.72f, h * 0.18f, w * 0.92f, h * 0.50f)
+      cubicTo(w * 0.72f, h * 0.82f, w * 0.28f, h * 0.82f, w * 0.08f, h * 0.50f)
+      close()
+    }
+  drawPath(eye, color.copy(alpha = if (active) 0.18f else 0.04f))
+  drawPath(eye, color, style = Stroke(width = stroke, join = StrokeJoin.Round))
+  if (active) {
+    drawCircle(color, radius = w * 0.14f, center = Offset(w * 0.5f, h * 0.5f))
+  } else {
+    drawCircle(
+      color,
+      radius = w * 0.13f,
+      center = Offset(w * 0.5f, h * 0.5f),
+      style = Stroke(width = stroke * 0.9f),
+    )
+  }
+}
+
+private fun DrawScope.drawSlidersGlyph(color: Color) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.09f
+  val rows = listOf(0.26f to 0.64f, 0.50f to 0.34f, 0.74f to 0.68f)
+  rows.forEach { (yFraction, knobFraction) ->
+    val y = h * yFraction
+    drawLine(
+      color,
+      Offset(w * 0.12f, y),
+      Offset(w * 0.88f, y),
+      strokeWidth = stroke,
+      cap = StrokeCap.Round,
+    )
+    drawCircle(color, radius = w * 0.13f, center = Offset(w * knobFraction, y))
+  }
+}
+
+private fun DrawScope.drawLogsGlyph(color: Color) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.09f
+  val rows = listOf(0.26f, 0.50f, 0.74f)
+  rows.forEachIndexed { index, yFraction ->
+    val y = h * yFraction
+    drawCircle(color, radius = w * 0.075f, center = Offset(w * 0.15f, y))
+    val end = if (index == rows.lastIndex) w * 0.72f else w * 0.88f
+    drawLine(
+      color,
+      Offset(w * 0.32f, y),
+      Offset(end, y),
+      strokeWidth = stroke,
+      cap = StrokeCap.Round,
+    )
+  }
+}
+
+private fun DrawScope.drawOutlineGlyph(color: Color, active: Boolean) {
+  val w = size.width
+  val h = size.height
+  val stroke = w * 0.09f
+  val left = w * 0.10f
+  val right = w * 0.90f
+  val top = h * 0.14f
+  val bottom = h * 0.86f
+  val radius = CornerRadius(w * 0.12f, w * 0.12f)
+  drawRoundRect(
+    color.copy(alpha = if (active) 0.14f else 0.06f),
+    Offset(left, top),
+    Size(right - left, bottom - top),
+    radius,
+  )
+  drawRoundRect(
+    color,
+    Offset(left, top),
+    Size(right - left, bottom - top),
+    radius,
+    style = Stroke(width = stroke),
+  )
+  val split = w * 0.60f
+  if (active) {
+    drawRect(
+      color.copy(alpha = 0.22f),
+      Offset(split + stroke * 0.5f, top + stroke * 0.5f),
+      Size(right - split - stroke, bottom - top - stroke),
+    )
+  }
+  drawLine(
+    color,
+    Offset(split, top + stroke * 0.4f),
+    Offset(split, bottom - stroke * 0.4f),
+    strokeWidth = stroke * 0.85f,
+  )
+  val lineStart = split + w * 0.07f
+  val lineEnd = right - w * 0.08f
+  for (fraction in listOf(0.32f, 0.50f, 0.68f)) {
+    drawLine(
+      color,
+      Offset(lineStart, h * fraction),
+      Offset(lineEnd, h * fraction),
+      strokeWidth = stroke * 0.8f,
+      cap = StrokeCap.Round,
+    )
+  }
+}
+
+// ---- Local mirror and one-time import dialogs -----------------------------------------------
 
 @Composable
 private fun FolderBridgeDialog(c: DesktopController) {
   var path by remember { mutableStateOf(c.localFolder.orEmpty()) }
   // Existing configurations keep their current mapping; for a new path the Pageport folder
-  // defaults to the local folder's own name (e.g. .../ldap_docu -> Pageport / ldap_docu).
+  // defaults to the local folder's own name (e.g. .../project_docs -> Pageport / project_docs).
   var target by remember { mutableStateOf(if (c.localFolder != null) c.localFolderTarget else "") }
   // Keep a configured target when changing paths; with no target yet (new config or legacy
-  // root mapping) typing a path suggests the folder's own name (e.g. ldap_docu).
+  // root mapping) typing a path suggests the folder's own name.
   var targetEdited by remember { mutableStateOf(c.localFolder != null && c.localFolderTarget.isNotEmpty()) }
   val normalizedTarget = LocalFolderBridge.normalizeTarget(target)
   AlertDialog(
     onDismissRequest = { c.showFolderDialog = false },
-    title = { Text("Local docs folder") },
+    title = { Text("Local mirror") },
     text = {
       Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-          "Point this at a normal folder on disk. Pageport exports your notes there as Markdown and imports changes made outside (Zed, VS Code, AI agents…); imported changes are uploaded to Google Drive on the next sync.",
+          "Two-way sync with a local Markdown folder. Pageport exports notes there and imports edits made outside (Zed, VS Code, scripts, AI agents). Imported changes sync to Google Drive on the next sync.",
           style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          "The mirror stays linked and is checked every few seconds. Use it to edit notes in external tools, keep a local copy, or version them with git. To bring Markdown files in just once, use Import folder instead.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
           value = path,
@@ -1091,8 +1677,8 @@ private fun FolderBridgeDialog(c: DesktopController) {
           label = { Text("Folder path") },
           placeholder = {
             Text(
-              if (System.getProperty("os.name").lowercase().contains("win")) "For example Documents\\ldap_docu"
-              else "For example ~/ldap_docu"
+              if (System.getProperty("os.name").lowercase().contains("win")) "For example Documents\\project_docs"
+              else "For example ~/project_docs"
             )
           },
           singleLine = true,
@@ -1121,7 +1707,9 @@ private fun FolderBridgeDialog(c: DesktopController) {
           color = MaterialTheme.colorScheme.primary,
         )
         Text(
-          "New .md files become new notes (title from the first “# Heading” or the file name). Deleting a note in Pageport deletes its file; deleting a file here does not delete the note; it is exported again.",
+          "New .md files become notes (title from the first “# Heading” or the file name).\n" +
+            "To delete a note, delete it in Pageport: its mirrored file is removed too.\n" +
+            "Deleting a file from the local folder does not delete the note; Pageport writes the file back on the next check.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1145,6 +1733,93 @@ private fun FolderBridgeDialog(c: DesktopController) {
     },
     confirmButton = {},
     dismissButton = { TextButton(onClick = { c.showFolderDialog = false }) { Text("Close") } },
+  )
+}
+
+@Composable
+private fun ImportFolderDialog(c: DesktopController) {
+  var path by remember { mutableStateOf("") }
+  var target by remember { mutableStateOf("") }
+  var targetEdited by remember { mutableStateOf(false) }
+  val normalizedTarget = LocalFolderBridge.normalizeTarget(target)
+  AlertDialog(
+    onDismissRequest = { if (!c.importBusy) c.showImportDialog = false },
+    title = { Text("Import folder") },
+    text = {
+      Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          "One-time import of every .md file in a local folder (recursively) into Pageport. Source files are left untouched and the folder is not linked afterwards.",
+          style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          "Use it to bring existing Markdown docs into Pageport. For ongoing two-way sync with external editors or git, use Local mirror instead.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+          value = path,
+          onValueChange = { value ->
+            path = value
+            if (!targetEdited) target = LocalFolderBridge.defaultTargetFolder(value)
+          },
+          label = { Text("Folder path") },
+          placeholder = {
+            Text(
+              if (System.getProperty("os.name").lowercase().contains("win")) "For example Documents\\project_docs"
+              else "For example ~/project_docs"
+            )
+          },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+          "Accepts ~, \$HOME, file:// paths, quotes and relative paths (resolved from your home folder). Symlinked folders are followed.",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+          value = target,
+          onValueChange = {
+            target = it
+            targetEdited = true
+          },
+          label = { Text("Folder in Pageport (optional)") },
+          placeholder = { Text("Leave empty for the Pageport root") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+          if (normalizedTarget.isEmpty()) "Files map to the Pageport root (top level)."
+          else "Files map inside Pageport / $normalizedTarget; that parent folder and its subfolders are created automatically. Leave empty to map to the root.",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+          "Plain Markdown files become new notes (title from the first “# Heading” or the file name). Files with Pageport front matter update their existing note when the id matches.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        c.importMessage?.let { message ->
+          Text(message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+          Button(
+            onClick = { c.importLocalFolder(path, normalizedTarget) },
+            enabled = path.isNotBlank() && !c.importBusy,
+          ) {
+            if (c.importBusy) {
+              CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+              Spacer(Modifier.width(6.dp))
+            }
+            Text(if (c.importBusy) "Importing…" else "Import")
+          }
+        }
+      }
+    },
+    confirmButton = {},
+    dismissButton = {
+      TextButton(onClick = { if (!c.importBusy) c.showImportDialog = false }) { Text("Close") }
+    },
   )
 }
 
@@ -1172,11 +1847,14 @@ private fun DesktopStatusDropdown(
       onClick = { open = true },
       contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
     ) {
-      Text(
-        if (status.isEmpty()) "Task: none" else "Task: ${TaskStatus.label(status)}",
-        style = MaterialTheme.typography.labelMedium,
-        maxLines = 1,
-      )
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (status.isNotEmpty()) NoteIcon(status, size = 14.dp)
+        Text(
+          if (status.isEmpty()) "Task: none" else "Task: ${TaskStatus.label(status)}",
+          style = MaterialTheme.typography.labelMedium,
+          maxLines = 1,
+        )
+      }
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
       if (includeNone) {
@@ -1190,7 +1868,12 @@ private fun DesktopStatusDropdown(
       }
       TaskStatus.ALL.forEach { option ->
         DropdownMenuItem(
-          text = { Text(TaskStatus.label(option)) },
+          text = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              NoteIcon(option, size = 14.dp)
+              Text(TaskStatus.label(option))
+            }
+          },
           onClick = {
             open = false
             onSelect(option)
@@ -1342,24 +2025,42 @@ private fun DesktopTaskCard(c: DesktopController, note: LocalNote, accent: Color
           modifier = Modifier.padding(end = 8.dp),
         )
       }
-      val meta =
-        listOfNotNull(
-            note.folder.takeIf { it.isNotEmpty() },
-            note.tags.takeIf { it.isNotEmpty() }?.joinToString(" ") { "#$it" },
-          )
-          .joinToString("  ")
-      if (meta.isNotEmpty()) {
+      if (note.folder.isNotEmpty()) {
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
           Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
           Spacer(Modifier.width(5.dp))
           Text(
-            meta,
+            note.folder,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
+        }
+      }
+      if (note.tags.isNotEmpty()) {
+        Spacer(Modifier.height(5.dp))
+        Row(
+          Modifier.fillMaxWidth().padding(end = 8.dp).horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          note.tags.forEach { tag ->
+            Box(
+              Modifier.clip(RoundedCornerShape(999.dp))
+                .background(accent.copy(alpha = 0.08f))
+                .border(1.dp, accent.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp)
+            ) {
+              Text(
+                tag,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+              )
+            }
+          }
         }
       }
     }
@@ -1421,6 +2122,85 @@ private fun LogsDialog(c: DesktopController) {
   )
 }
 
+// ---- Help dialog -----------------------------------------------------------------------------
+
+@Composable
+private fun HelpDialog(c: DesktopController) {
+  val shortcuts =
+    listOf(
+      "Ctrl+N" to "New note",
+      "Ctrl+Shift+N" to "New folder",
+      "Ctrl+P" to "Search notes",
+      "Ctrl+B" to "Toggle sidebar",
+      "Ctrl+W" to "Close tab",
+      "Ctrl+S" to "Sync now",
+      "Ctrl+Shift+V" to "Toggle Markdown preview",
+    )
+  AlertDialog(
+    onDismissRequest = { c.showHelpDialog = false },
+    title = { Text("Help & about") },
+    text = {
+      Column(
+        Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Text("Pageport $APP_VERSION", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+          "Plain-text notes in your own Google Drive. Android, Windows, Linux, macOS and an MCP server for AI agents.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider()
+        Text("Keyboard shortcuts", style = MaterialTheme.typography.labelLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          shortcuts.forEach { (keys, label) ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+              Box(
+                Modifier.widthIn(min = 112.dp)
+                  .clip(RoundedCornerShape(4.dp))
+                  .background(MaterialTheme.colorScheme.surfaceVariant)
+                  .padding(horizontal = 6.dp, vertical = 2.dp)
+              ) {
+                Text(keys, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+              }
+              Spacer(Modifier.width(10.dp))
+              Text(label, style = MaterialTheme.typography.bodySmall)
+            }
+          }
+        }
+        Text(
+          "Mouse: drag notes or folders in the sidebar to move them; drag task cards between board columns. Click the version in the bottom-left corner to check for updates.",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider()
+        Text("License", style = MaterialTheme.typography.labelLarge)
+        Text(
+          "Apache License 2.0. Copyright 2026 SergioZ3R0. See LICENSE and NOTICE in the repository.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+          HelpLink("Documentation") { c.openExternalUrl("https://pageport.scszero.com/docs.html") }
+          HelpLink("GitHub") { c.openExternalUrl("https://github.com/SergioZ3R0/pageport") }
+          HelpLink("License") { c.openExternalUrl("https://www.apache.org/licenses/LICENSE-2.0") }
+        }
+      }
+    },
+    confirmButton = { TextButton(onClick = { c.showHelpDialog = false }) { Text("Close") } },
+  )
+}
+
+@Composable
+private fun HelpLink(label: String, onClick: () -> Unit) {
+  Text(
+    label,
+    style = MaterialTheme.typography.labelMedium,
+    color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 2.dp),
+  )
+}
+
 // ---- Profiles dialog ------------------------------------------------------------------------
 
 @Composable
@@ -1439,7 +2219,7 @@ private fun ProfilesDialog(c: DesktopController) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
-          "Each profile has its own Google account, Drive, notes database, settings and local docs folder. Theme is shared by all profiles.",
+          "Each profile has its own Google account, Drive, notes database, settings and local mirror. Theme is shared by all profiles.",
           style = MaterialTheme.typography.bodySmall,
         )
         c.profiles.forEach { profile ->
@@ -1499,7 +2279,7 @@ private fun ProfilesDialog(c: DesktopController) {
               }
               if (deletingId == profile.id) {
                 Text(
-                  "Delete “${profile.name}” from this computer? Its local notes database, sign-in and docs folder link are removed. Files in that Google Drive stay untouched.",
+                  "Delete \"${profile.name}\" from this computer? Its local notes database, sign-in and local mirror link are removed. Files in that Google Drive stay untouched.",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.error,
                 )

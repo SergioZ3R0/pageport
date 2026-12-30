@@ -11,32 +11,33 @@ Plain-text notes in your own Google Drive. Native apps for Android, Windows, Lin
 - **Plain Markdown in Drive**: every note is a `.md` file with YAML front matter inside a `Pageport/` folder of your own Google Drive.
 - **Everywhere**: Android app, desktop app (Windows, Linux, macOS) and a standalone MCP server jar.
 - **Task board**: Todo / In progress / On hold / Done columns with drag and drop and a read-only lock. Leave an old Android phone on your desk as an always-on board; it refreshes every minute.
-- **Profiles**: keep Personal and Work Google accounts fully apart (separate Drive, database, tokens and docs folder).
+- **Profiles**: keep Personal and Work Google accounts fully apart (separate Drive, database, tokens and local mirror).
 - **Offline-first sync**: SQLite cache, verified uploads, conflict copies, Drive trash deletes and undo.
-- **Local docs folder** (desktop): two-way bridge to plain Markdown files on disk for Zed, VS Code, scripts or AI agents.
+- **Local mirror & Import folder** (desktop): link a local Markdown folder as a two-way mirror for Zed, VS Code, scripts or AI agents, or import an existing folder once without modifying the source files.
 - **Search, links and preview**: folders, tags, `[[wiki links]]` (e.g. `[[Deploy Guide]]`), relative Markdown links, backlinks, outline and native Markdown preview.
 - **Bring your own OAuth**: Pageport ships no credentials; use your own Google Cloud project with the `drive.file` scope.
+- **In-app updates**: Update now downloads and installs the matching update on Android and desktop, then reopens the app.
 - **Themes and languages**: four themes plus System; Android UI in English and Spanish.
 - **Apache License 2.0**.
 
 ## Downloads
 
-Get the latest release from [GitHub Releases](https://github.com/SergioZ3R0/pageport/releases/latest). Every desktop zip includes `LICENSE`.
+Get the latest release from [GitHub Releases](https://github.com/SergioZ3R0/pageport/releases/latest). Every desktop zip includes `LICENSE`. Development builds live in [SergioZ3R0/pageport-devel](https://github.com/SergioZ3R0/pageport-devel/releases).
 
 | Platform | Asset |
 | --- | --- |
-| Windows x64 | `pageport-<ver>-windows-amd64.zip`, `Pageport-<ver>.msi` |
-| Linux x64 | `pageport-<ver>-linux-amd64.zip`, `.deb`, `.rpm` |
+| Windows x64 | `pageport-<ver>-windows-amd64.zip`, `pageport-<ver>-windows-amd64.msi` |
+| Linux x64 | `pageport-<ver>-linux-amd64.zip`, `pageport_<ver>_amd64.deb`, `pageport-<ver>-1.x86_64.rpm` |
 | Linux ARM64 | `pageport-<ver>-linux-arm64.zip` |
 | macOS Intel | `pageport-<ver>-darwin-amd64.zip` |
 | macOS Apple Silicon | `pageport-<ver>-darwin-arm64.zip` |
 | Android | `pageport-<ver>.apk` |
 | MCP server | `pageport-mcp-<ver>.jar` |
 
-- **Portable vs installer**: desktop `.zip` files are portable app images (unzip and run; Linux: `bin/Pageport`, Windows: `Pageport.exe`). `.msi`, `.deb` and `.rpm` are native installers that register the app with the OS and can be updated or removed with the package manager.
+- **Portable vs installer**: desktop `.zip` files are portable app images (unzip and run; Linux: `Pageport/bin/Pageport`, Windows: `Pageport\Pageport.exe`). `.msi`, `.deb` and `.rpm` are native installers that register the app with the OS and can be updated or removed with the package manager.
 - **macOS**: builds are unsigned. On first open use right-click > Open, or run `xattr -dr com.apple.quarantine /Applications/Pageport.app`.
 - **Windows**: SmartScreen may warn about an unknown publisher.
-- **Android**: releases are signed with the Pageport release keystore. If you had an older debug-signed build, uninstall it once before updating.
+- **Android**: releases are signed with the Pageport release keystore and update over previous stable versions.
 
 ## Quick start
 
@@ -61,7 +62,7 @@ Use the same Google Cloud project on Android and desktop so both see the same `P
   "mcpServers": {
     "pageport": {
       "command": "java",
-      "args": ["-jar", "/path/to/pageport-mcp-1.0.0.jar"]
+      "args": ["-jar", "/path/to/pageport-mcp-1.1.0.jar"]
     }
   }
 }
@@ -74,7 +75,7 @@ Tools: `list_notes`, `search_notes`, `read_note`, `create_note`, `update_note`, 
 Requires JDK 17+ (with `jpackage` for desktop builds) and, for Android, SDK platform 36 and build-tools 37.
 
 ```powershell
-# Tests: 66 shared + 29 desktop + 4 MCP
+# Tests: 67 shared + 36 desktop + 4 MCP
 .\gradlew.bat :shared:test :desktopApp:test :mcp:test
 
 # Android APK: app/build/outputs/apk/release/app-release.apk
