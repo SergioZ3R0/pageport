@@ -157,13 +157,13 @@ Details of the task...</code></div>
 
     <h2 id="links">Links and backlinks</h2>
     <p>Notes and tasks can link to each other from their Markdown body. Links are clickable in the desktop preview (<b>Preview</b> or <code>Ctrl+Shift+V</code>); the backlinks panel is also on desktop.</p>
-    <div class="code-block"><code>[[Merk Docu]]
-[[Merk Docu|Open the docs]]
-[Merk Docu](../m_docu/merk-docu.md)
+    <div class="code-block"><code>[[Deploy Guide]]
+[[Deploy Guide|Open the deployment guide]]
+[Deploy Guide](../runbooks/deploy-guide.md)
 [Pageport](https://pageport.scszero.com)</code></div>
     <ul>
       <li><b>Wiki links:</b> <code>[[Title]]</code> or <code>[[Title|label]]</code> matches a note title case-insensitively across all folders. Clicking an existing link opens the note; if no note has that title, Pageport creates one in the same folder as the current note. It works in tasks too, since a task is just a note with a <code>status</code>.</li>
-      <li><b>Relative Markdown links:</b> <code>[label](../folder/note.md)</code> resolves from the current note's folder inside <code>Pageport/</code>. Use <code>..</code> to go up a folder and the title slug (lowercase, accents removed, spaces as hyphens) plus <code>.md</code>, or the real file name such as <code>merk-docu-1a2b3c4d.md</code>.</li>
+      <li><b>Relative Markdown links:</b> <code>[label](../folder/note.md)</code> resolves from the current note's folder inside <code>Pageport/</code>. Use <code>..</code> to go up a folder and the title slug (lowercase, accents removed, spaces as hyphens) plus <code>.md</code>, or the real file name such as <code>deploy-guide-1a2b3c4d.md</code>.</li>
       <li><b>External links:</b> <code>http://</code>, <code>https://</code> and <code>mailto:</code> links open in the system browser.</li>
       <li><b>Backlinks:</b> the desktop right panel lists notes that link to the active note through a wiki link or a relative Markdown link.</li>
     </ul>
