@@ -63,6 +63,7 @@
     <a href="#android">Android</a>
     <a href="#desktop">Desktop</a>
     <a href="#tasks">Task board</a>
+    <a href="#links">Links and backlinks</a>
     <a href="#profiles">Profiles</a>
     <a href="#docs-folder">Local docs folder</a>
     <a href="#mcp">MCP server</a>
@@ -153,6 +154,19 @@ Details of the task...</code></div>
       <li>Status changes sync as normal edits, including through the docs-folder bridge.</li>
     </ul>
     <p><b>Old phone as a desk board:</b> install Pageport on a spare Android phone, open <b>Tasks</b>, enable the lock (read-only) and leave it plugged in. The board refreshes on resume and every minute while visible, and read-only mode blocks dragging, card menus, note opening and new tasks so accidental taps do nothing.</p>
+
+    <h2 id="links">Links and backlinks</h2>
+    <p>Notes and tasks can link to each other from their Markdown body. Links are clickable in the desktop preview (<b>Preview</b> or <code>Ctrl+Shift+V</code>); the backlinks panel is also on desktop.</p>
+    <div class="code-block"><code>[[Merk Docu]]
+[[Merk Docu|Open the docs]]
+[Merk Docu](../m_docu/merk-docu.md)
+[Pageport](https://pageport.scszero.com)</code></div>
+    <ul>
+      <li><b>Wiki links:</b> <code>[[Title]]</code> or <code>[[Title|label]]</code> matches a note title case-insensitively across all folders. Clicking an existing link opens the note; if no note has that title, Pageport creates one in the same folder as the current note. It works in tasks too, since a task is just a note with a <code>status</code>.</li>
+      <li><b>Relative Markdown links:</b> <code>[label](../folder/note.md)</code> resolves from the current note's folder inside <code>Pageport/</code>. Use <code>..</code> to go up a folder and the title slug (lowercase, accents removed, spaces as hyphens) plus <code>.md</code>, or the real file name such as <code>merk-docu-1a2b3c4d.md</code>.</li>
+      <li><b>External links:</b> <code>http://</code>, <code>https://</code> and <code>mailto:</code> links open in the system browser.</li>
+      <li><b>Backlinks:</b> the desktop right panel lists notes that link to the active note through a wiki link or a relative Markdown link.</li>
+    </ul>
 
     <h2 id="profiles">Profiles</h2>
     <p>Profiles keep separate Google accounts completely apart, typically <b>Personal</b> and <b>Work</b>, on the same phone and computer.</p>

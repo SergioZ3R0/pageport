@@ -14,7 +14,7 @@ Plain-text notes in your own Google Drive. Native apps for Android, Windows, Lin
 - **Profiles**: keep Personal and Work Google accounts fully apart (separate Drive, database, tokens and docs folder).
 - **Offline-first sync**: SQLite cache, verified uploads, conflict copies, Drive trash deletes and undo.
 - **Local docs folder** (desktop): two-way bridge to plain Markdown files on disk for Zed, VS Code, scripts or AI agents.
-- **Search, links and preview**: folders, tags, `[[wiki links]]`, backlinks, outline and native Markdown preview.
+- **Search, links and preview**: folders, tags, `[[wiki links]]` (e.g. `[[Merk Docu]]`), relative Markdown links, backlinks, outline and native Markdown preview.
 - **Bring your own OAuth**: Pageport ships no credentials; use your own Google Cloud project with the `drive.file` scope.
 - **Themes and languages**: four themes plus System; Android UI in English and Spanish.
 - **Apache License 2.0**.
