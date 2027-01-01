@@ -38,6 +38,7 @@ Get the latest release from [GitHub Releases](https://github.com/SergioZ3R0/page
 | Android | `pageport-<ver>.apk` |
 | MCP server | `pageport-mcp-<ver>.jar` |
 
+- **Checksums**: every release attaches `SHA256SUMS` with SHA-256 hashes for all assets. On Linux, download it next to the files you want to verify and run `sha256sum -c SHA256SUMS --ignore-missing`.
 - **Portable vs installer**: desktop `.zip` files are portable app images (unzip and run; Linux: `Pageport/bin/Pageport`, Windows: `Pageport\Pageport.exe`). `.msi`, `.deb` and `.rpm` are native installers that register the app with the OS and can be updated or removed with the package manager.
 - **macOS**: builds are unsigned. On first open use right-click > Open, or run `xattr -dr com.apple.quarantine /Applications/Pageport.app`.
 - **Windows**: SmartScreen may warn about an unknown publisher.
@@ -66,7 +67,7 @@ Use the same Google Cloud project on Android and desktop so both see the same `P
   "mcpServers": {
     "pageport": {
       "command": "java",
-      "args": ["-jar", "/path/to/pageport-mcp-1.1.0.jar"]
+      "args": ["-jar", "/path/to/pageport-mcp-1.1.1.jar"]
     }
   }
 }

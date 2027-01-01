@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.1
+
+Patch release with a local mirror hashing fix and release checksums.
+
+- **Local mirror CRLF and BOM fix**: `textHash` now strips a leading UTF-8 BOM and normalizes
+  CRLF/CR to LF before hashing, and the Markdown parser ignores a BOM. Windows editors saving
+  CRLF or adding a BOM no longer trigger spurious mirror imports or re-uploads. Real edits
+  saved with CRLF and BOM are imported and normalized.
+- **SHA256SUMS**: every release now attaches a `SHA256SUMS` file with SHA-256 hashes for all
+  assets. On Linux, verify with `sha256sum -c SHA256SUMS --ignore-missing`.
+- Tests: 68 shared + 39 desktop + 4 MCP = 111.
+
 ## 1.1.0
 
 First stable feature release after 1.0.0. Desktop UI overhaul, Local mirror and Import folder,

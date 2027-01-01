@@ -6,7 +6,7 @@ plugins {
   alias(libs.plugins.compose.compiler)
 }
 
-val appVersion = "1.1.0"
+val appVersion = "1.1.1"
 
 val generateAppVersion by tasks.registering {
   val outputDir = layout.buildDirectory.dir("generated/appVersion")
