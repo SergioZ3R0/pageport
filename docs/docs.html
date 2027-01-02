@@ -105,11 +105,18 @@
     <ol>
       <li>Create (or pick) a project at <a href="https://console.cloud.google.com" target="_blank" rel="noopener">console.cloud.google.com</a>.</li>
       <li><b>Enable the Google Drive API</b> (required): open <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">console.cloud.google.com/apis/library/drive.googleapis.com</a>, select your project and click <b>Enable</b>. Without this step sign-in and sync fail.</li>
-      <li>Configure the OAuth consent screen (User type <b>External</b>), add your Gmail as a test user and the scope <code>https://www.googleapis.com/auth/drive.file</code>. Publish the app to <b>In production</b> when ready: in Testing, Google refresh tokens expire after 7 days.</li>
-      <li>Go to <b>Clients → Create client → Desktop app</b> and copy the <b>Client ID</b> and <b>Client secret</b>.</li>
+      <li><b>Configure the OAuth consent screen</b> in <b>Google Auth Platform</b> (older console: <b>APIs &amp; Services &gt; OAuth consent screen</b>):
+        <ul>
+          <li><b>Branding</b> (or App information): set the app name, support email, <b>Application home page</b> <code>https://pageport.scszero.com</code>, <b>Application privacy policy link</b> <code>https://pageport.scszero.com/privacy.html</code>, <b>Authorized domain</b> <code>pageport.scszero.com</code> and the developer contact email. Save the changes.</li>
+          <li><b>Audience</b> (or OAuth consent screen): choose User type <b>External</b>, add the scope <code>https://www.googleapis.com/auth/drive.file</code> and add your Gmail as a test user if you are still in Testing.</li>
+          <li><b>Publish the app</b>: open <b>Google Auth Platform &gt; Audience</b> and check <b>Publishing status</b>. New projects start in <b>Testing</b>, where Google refresh tokens expire after 7 days and users are signed out after a week. Click <b>Publish app</b> and confirm. If the button is disabled, complete and save the Branding page first. The status must change to <b>In production</b>.</li>
+        </ul>
+      </li>
+      <li>Go to <b>Clients &gt; Create client &gt; Desktop app</b> and copy the <b>Client ID</b> and <b>Client secret</b>.</li>
       <li>In Pageport open <b>Google Cloud OAuth setup</b>, paste both values and press <b>Sign in with Google</b>.</li>
     </ol>
     <p>Use the <b>same Google Cloud project</b> on Android and desktop: <code>drive.file</code> visibility is project-wide, so both clients then see the same <code>Pageport/</code> folder in Drive. The sign-in uses Authorization Code + PKCE with a loopback redirect.</p>
+    <p>You may still see Google's "unverified app" warning during sign-in. For a personal Desktop client you can open <b>Advanced</b> and continue to Pageport. The app only requests the <code>drive.file</code> scope.</p>
 
     <h2 id="android">Android</h2>
     <ul>
@@ -292,6 +299,10 @@ Details of the task...</code></div>
         <div class="faq-body">Not right now. iOS does not allow installing arbitrary packages from a GitHub release, and the app is Android + desktop for now.</div>
       </details>
       <details>
+        <summary>Why am I signed out after a week?</summary>
+        <div class="faq-body">Your OAuth consent screen is probably still in <b>Testing</b>. In Testing mode, Google refresh tokens expire after 7 days. Open <b>Google Auth Platform &gt; Audience</b>, click <b>Publish app</b> and check that the publishing status is <b>In production</b>. Then sign in again from the app's Google Cloud OAuth setup. See <a href="#google-cloud">Google Cloud setup</a> for the full steps.</div>
+      </details>
+      <details>
         <summary>What is the license?</summary>
         <div class="faq-body">Apache License 2.0. See the <code>LICENSE</code> file in the repository and in every release archive.</div>
       </details>
@@ -301,7 +312,7 @@ Details of the task...</code></div>
 
 <footer class="site-footer">
   <div class="container">
-    <div>Apache 2.0 <span class="sep">·</span> Built by <a href="https://github.com/SergioZ3R0" target="_blank" rel="noopener">SergioZ3R0</a> <span class="sep">·</span> <a href="index.html">Overview</a> <span class="sep">·</span> <a href="https://github.com/SergioZ3R0/pageport/releases" target="_blank" rel="noopener">Releases</a></div>
+    <div>Apache 2.0 <span class="sep">·</span> Built by <a href="https://github.com/SergioZ3R0" target="_blank" rel="noopener">SergioZ3R0</a> <span class="sep">·</span> <a href="index.html">Overview</a> <span class="sep">·</span> <a href="privacy.html">Privacy</a> <span class="sep">·</span> <a href="https://github.com/SergioZ3R0/pageport/releases" target="_blank" rel="noopener">Releases</a></div>
   </div>
 </footer>
 

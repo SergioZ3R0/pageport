@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy - Pageport</title>
+  <meta name="description" content="Pageport privacy policy: local-first notes, no Pageport accounts, no servers and Google Drive access through the drive.file scope.">
+  <meta property="og:title" content="Privacy Policy - Pageport">
+  <meta property="og:description" content="Pageport privacy policy: local-first notes, no Pageport accounts, no servers and Google Drive access through the drive.file scope.">
+  <meta property="og:url" content="https://pageport.scszero.com/privacy.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pageport">
+  <link rel="canonical" href="https://pageport.scszero.com/privacy.html">
+  <link rel="icon" type="image/svg+xml" href="pageport.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="Pageport home">
+      <svg width="26" height="26" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <rect width="48" height="48" rx="11" fill="#0B4F6C"/>
+        <rect x="13" y="8" width="22" height="32" rx="4" fill="#FFF8EC"/>
+        <path d="M18 18h12M18 25h13M18 32h8" stroke="#0B4F6C" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="32" cy="32" r="7" fill="#F28C28"/>
+        <path d="M37 29l-8 3 3 2 1 3z" fill="#fff"/>
+      </svg>
+      <span>pageport</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false">Menu</button>
+    <nav class="nav">
+      <a href="index.html">Overview</a>
+      <a href="docs.html">Docs</a>
+      <a href="index.html#downloads">Download</a>
+      <a href="index.html#faq">FAQ</a>
+      <a class="gh" href="https://github.com/SergioZ3R0/pageport" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container" style="max-width: 820px; padding: 48px 20px; line-height: 1.7;">
+  <h1>Pageport Privacy Policy</h1>
+  <p><b>Last updated:</b> January 2, 2027</p>
+
+  <p>Pageport is a local-first, open-source notes app. There is no Pageport account, no Pageport server, no advertising and no analytics or telemetry built into the apps.</p>
+
+  <h2>Data stored on your device</h2>
+  <p>Pageport keeps a local SQLite cache of your notes, your settings, OAuth tokens and local logs on your device. Local mirror files are stored in the folder you choose. This data stays on your device unless you share it or choose a feature that sends it to Google Drive.</p>
+
+  <h2>Google Drive and Google user data</h2>
+  <p>Pageport connects directly from your device to Google's OAuth and Google Drive APIs using the credentials you create in your own Google Cloud project. The app requests only the <code>drive.file</code> scope, so it can create and access files that it creates itself. Your notes are stored in a <code>Pageport/</code> folder in your own Google Drive.</p>
+  <p>Pageport does not send your notes, Google user data or OAuth tokens to the Pageport developer. There is no Pageport backend that can access your Drive.</p>
+
+  <h2>Logs and diagnostics</h2>
+  <p>Pageport writes a local log to help troubleshoot sync and sign-in problems. Logs are not uploaded automatically. If you share a log in a bug report, you choose what to share.</p>
+
+  <h2>Website</h2>
+  <p>This website is served by GitHub Pages. It uses GoatCounter for aggregate page view counts and does not use advertising profiles.</p>
+
+  <h2>Third-party services</h2>
+  <p>Google OAuth and Google Drive are provided by Google and subject to Google's own privacy policy. Release downloads are hosted by GitHub. Pageport does not sell or share personal data.</p>
+
+  <h2>Your choices</h2>
+  <ul>
+    <li>Revoke Pageport's Google Drive access at any time from your Google Account permissions.</li>
+    <li>Delete local app data from your device, including the local database, settings and tokens.</li>
+    <li>Delete or move notes directly in your Google Drive.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>Questions about privacy can be opened as an issue at <a href="https://github.com/SergioZ3R0/pageport/issues" target="_blank" rel="noopener">github.com/SergioZ3R0/pageport/issues</a>.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div>Apache 2.0 <span class="sep">&middot;</span> Built by <a href="https://github.com/SergioZ3R0" target="_blank" rel="noopener">SergioZ3R0</a> <span class="sep">&middot;</span> <a href="index.html">Overview</a> <span class="sep">&middot;</span> <a href="docs.html">Docs</a> <span class="sep">&middot;</span> <a href="https://github.com/SergioZ3R0/pageport/releases" target="_blank" rel="noopener">Releases</a></div>
+  </div>
+</footer>
+
+<script src="assets/app.js"></script>
+<script data-goatcounter="https://pageport.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
